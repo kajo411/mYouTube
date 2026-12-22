@@ -70,7 +70,6 @@ kotlin {
 }
 
 dependencies {
-    implementation("com.github.plateaukao.AdblockAndroid:ad-filter:2d819aed055e77d3538d00016a1ff7a359251a25")
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.browser:browser:1.8.0")
     implementation("androidx.core:core-ktx:1.15.0")
