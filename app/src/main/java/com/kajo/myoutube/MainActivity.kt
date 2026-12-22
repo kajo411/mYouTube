@@ -528,6 +528,43 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: android.content.res.Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        if (!::webView.isInitialized) return
+        if (isInPictureInPictureMode) {
+            // PiP should render only the active HTML5 video, not the entire YouTube page.
+            webView.evaluateJavascript(
+                """
+                (function() {
+                  var video = document.querySelector('video');
+                  if (!video) return;
+                  var style = document.getElementById('myoutube-pip-video-only');
+                  if (!style) {
+                    style = document.createElement('style');
+                    style.id = 'myoutube-pip-video-only';
+                    (document.head || document.documentElement).appendChild(style);
+                  }
+                  style.textContent =
+                    'html,body{background:#000!important;overflow:hidden!important;margin:0!important;padding:0!important;width:100%!important;height:100%!important;}' +
+                    'body *{visibility:hidden!important;}' +
+                    'video{visibility:visible!important;position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;object-fit:contain!important;z-index:2147483647!important;background:#000!important;}';
+                })();
+                """.trimIndent(),
+                null
+            )
+        } else {
+            // Restore the original YouTube layout as soon as PiP is dismissed.
+            webView.evaluateJavascript(
+                "(function(){var s=document.getElementById('myoutube-pip-video-only');if(s)s.remove();})()",
+                null
+            )
+            updatePipParamsFromVideo()
+        }
+    }
+
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
