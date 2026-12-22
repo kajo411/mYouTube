@@ -27,7 +27,7 @@ android {
 
     defaultConfig {
         applicationId = "app.myoutube"
-        minSdk = 24
+        minSdk = 35
         targetSdk = 34
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
         versionName = System.getenv("VERSION_NAME") ?: "NT-0.1.0-beta.1"
