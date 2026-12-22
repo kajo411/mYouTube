@@ -95,21 +95,6 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
 
-        // A subtle black fade rises from the bottom and disappears into the page.
-        val bottomFade = View(this).apply {
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
-                intArrayOf(0xF5000000.toInt(), 0xD9000000.toInt(), 0x75000000, 0x00000000)
-            )
-            isClickable = false
-            isFocusable = false
-        }
-        root.addView(bottomFade, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            (148 * density).toInt(),
-            Gravity.BOTTOM
-        ))
-
         offlinePanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -134,70 +119,7 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
 
-        // Restore the original wide, evenly-spaced three-action toolbar.
-        val toolbar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding((4 * density).toInt(), (2 * density).toInt(),
-                (4 * density).toInt(), (2 * density).toInt())
-            setBackgroundColor(Color.TRANSPARENT)
-            clipChildren = false
-        }
-        fun action(iconRes: Int, description: String, callback: () -> Unit) {
-            val button = ImageButton(this).apply {
-                setImageResource(iconRes)
-                imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-                contentDescription = description
-                scaleType = android.widget.ImageView.ScaleType.CENTER
-                val selectable = android.util.TypedValue()
-                if (theme.resolveAttribute(
-                        android.R.attr.selectableItemBackgroundBorderless, selectable, true
-                    )
-                ) setBackgroundResource(selectable.resourceId)
-                else setBackgroundColor(Color.TRANSPARENT)
-                setPadding(0, 0, 0, 0)
-                setOnClickListener { callback() }
-            }
-            toolbar.addView(button, LinearLayout.LayoutParams(
-                0, (48 * density).toInt(), 1f
-            ))
-        }
-        action(R.drawable.ic_arrow_back, "Back") {
-            if (webView.canGoBack()) webView.goBack()
-        }
-        action(R.drawable.ic_refresh, "Reload") { loadHomeOrCurrent() }
-        action(R.drawable.ic_home, "Home") { loadHome() }
-
-        val glassToolbar = LiquidGlassView(this).apply {
-            material = GlassMaterial.REGULAR
-            cornerRadius = 26f * density
-            blurAmount = 0.28f
-            saturation = 180f
-            aberrationIntensity = 0.55f
-            dispersionStrength = 0.025f
-            bevelWidth = 11f
-            refractionHeight = 8f
-            enableAdaptiveTint = true
-            enableSensorHighlight = true
-            enableDynamicBackground = true
-            glassTint = 0x28FFFFFF
-            setBackgroundColor(Color.TRANSPARENT)
-            clipChildren = false
-            clipToPadding = false
-            addView(toolbar, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            ))
-        }
-        root.addView(glassToolbar, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            (64 * density).toInt(),
-            Gravity.BOTTOM
-        ).apply {
-            leftMargin = (12 * density).toInt()
-            rightMargin = (12 * density).toInt()
-            bottomMargin = (8 * density).toInt()
-        })
+        // Toolbar and bottom fade are intentionally removed for a clean full-screen view.
 
         setContentView(root)
         // The glass surface samples the live webpage behind it.
@@ -244,9 +166,7 @@ class MainActivity : Activity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
                 // Only filter network subresources. Never block a page navigation,
                 // which keeps YouTube navigation and sign-in flows unaffected.
-                if (!settingsPrefs.getBoolean("adblock_enabled", true) || request.isForMainFrame) {
-                    return null
-                }
+                // AdBlock is mandatory for every request, including top-level ad redirects.
                 return if (AdBlockEngine.shouldBlock(request.url.toString())) {
                     AdBlockEngine.emptyResponse()
                 } else null
@@ -332,7 +252,6 @@ class MainActivity : Activity() {
      * filtering; it cannot guarantee removal of ads stitched into video streams.
      */
     private fun applyAdBlockCosmetics(url: String) {
-        if (!settingsPrefs.getBoolean("adblock_enabled", true)) return
         val host = Uri.parse(url).host.orEmpty().lowercase()
         if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
 
