@@ -87,7 +87,13 @@ class MainActivity : Activity() {
         // Start with an opaque native surface before the webpage provides its own color.
         window.statusBarColor = Color.BLACK
         setStatusBarDarkIcons(false)
-        AdBlockEngine.loadHaGeZiBlocklist(assets)
+        // Parse the large optional host list off the UI thread so the first frame is not blocked.
+        Thread({
+            AdBlockEngine.loadHaGeZiBlocklist(assets)
+        }, "mYouTube-AdBlockInit").apply {
+            isDaemon = true
+            start()
+        }
         buildUi()
         configureWebView()
         registerMediaCommandReceiver()
@@ -505,8 +511,9 @@ class MainActivity : Activity() {
             val builder = PictureInPictureParams.Builder()
                 .setAspectRatio(Rational((ratio * 1000).toInt().coerceAtLeast(1), 1000))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                // Manual entry lets the WebView prepare the video-only PiP layout first.
                 builder.setSeamlessResizeEnabled(true)
-                builder.setAutoEnterEnabled(videoIsPlaying)
+                builder.setAutoEnterEnabled(false)
             }
             setPictureInPictureParams(builder.build())
         }
@@ -514,17 +521,47 @@ class MainActivity : Activity() {
 
     private fun enterPipWithDetectedVideo() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        // Prepare the WebView before entering PiP. Entering first and injecting CSS
+        // afterwards can capture the full page in the system PiP surface.
         webView.evaluateJavascript(
-            "(function(){var v=document.querySelector('video');return v&&v.videoWidth>0&&v.videoHeight>0?(v.videoWidth+'/'+v.videoHeight):'16/9';})()"
+            """
+            (function() {
+              var video = document.querySelector('video');
+              if (!video || !video.videoWidth || !video.videoHeight) return 'no-video';
+              var style = document.getElementById('myoutube-pip-video-only');
+              if (!style) {
+                style = document.createElement('style');
+                style.id = 'myoutube-pip-video-only';
+                (document.head || document.documentElement).appendChild(style);
+              }
+              style.textContent =
+                'html,body{background:#000!important;overflow:hidden!important;margin:0!important;padding:0!important;width:100%!important;height:100%!important;}' +
+                'body>*{visibility:hidden!important;}' +
+                '#movie_player,.html5-video-player,ytm-player,ytm-watch{visibility:visible!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:2147483647!important;background:#000!important;}' +
+                '#movie_player *, .html5-video-player *, ytm-player *{visibility:visible!important;}' +
+                'video{visibility:visible!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important;background:#000!important;}';
+              return video.videoWidth + '/' + video.videoHeight;
+            })();
+            """.trimIndent()
         ) { value ->
-            val parts = (value?.trim()?.trim('"') ?: "16/9").split('/')
-            val width = parts.getOrNull(0)?.toIntOrNull() ?: 16
-            val height = parts.getOrNull(1)?.toIntOrNull() ?: 9
-            val ratio = (width.toFloat() / height.coerceAtLeast(1)).coerceIn(1f / 2.39f, 2.39f)
-            val builder = PictureInPictureParams.Builder()
-                .setAspectRatio(Rational((ratio * 1000).toInt().coerceAtLeast(1), 1000))
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setSeamlessResizeEnabled(true)
-            enterPictureInPictureMode(builder.build())
+            val ratioText = value?.trim()?.trim('"') ?: "no-video"
+            if (ratioText == "no-video") {
+                webView.evaluateJavascript(
+                    "(function(){var s=document.getElementById('myoutube-pip-video-only');if(s)s.remove();})()",
+                    null
+                )
+                return@evaluateJavascript
+            }
+            webView.postDelayed({
+                val parts = ratioText.split('/')
+                val width = parts.getOrNull(0)?.toIntOrNull() ?: 16
+                val height = parts.getOrNull(1)?.toIntOrNull() ?: 9
+                val ratio = (width.toFloat() / height.coerceAtLeast(1)).coerceIn(1f / 2.39f, 2.39f)
+                val builder = PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational((ratio * 1000).toInt().coerceAtLeast(1), 1000))
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setSeamlessResizeEnabled(true)
+                enterPictureInPictureMode(builder.build())
+            }, 80L)
         }
     }
 
@@ -568,7 +605,6 @@ class MainActivity : Activity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
             settingsPrefs.getBoolean("pip_enabled", true) && videoIsPlaying
         ) enterPipWithDetectedVideo()
     }
