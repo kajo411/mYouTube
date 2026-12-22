@@ -15,7 +15,6 @@ val releaseKeyPassword = System.getenv("SIGNING_KEY_PASSWORD") ?: localSigning.g
 android {
     namespace = "com.kajo.myoutube"
     compileSdk = 37
-    compileSdkExtension = 2
     defaultConfig {
         applicationId = "com.kajo.myoutube"
         minSdk = 24
@@ -60,7 +59,7 @@ android {
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {
-    implementation("org.mozilla.geckoview:geckoview:162.0.20261214154921")
+    implementation("org.mozilla.geckoview:geckoview:161.0.20261130185826")
     implementation("androidx.browser:browser:1.8.0")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.media:media:1.7.0")
