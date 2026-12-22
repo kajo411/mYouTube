@@ -14,7 +14,7 @@ A lightweight Android app for YouTube Mobile, built with a native WebView and a 
 - Background playback compatibility that keeps YouTube's page lifecycle visible while Android backgrounds the WebView.
 - Picture-in-Picture support.
 - Offline screen with Retry.
-- Google sign-in opens in the system browser.
+- Google sign-in opens in a Chrome Custom Tab and uses the browser's existing Google session. Browser authentication is isolated from the app WebView; signing in there does not transfer the account session into the WebView.
 
 ## Requirements
 

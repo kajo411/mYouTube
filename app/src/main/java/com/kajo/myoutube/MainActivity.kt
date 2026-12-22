@@ -553,14 +553,19 @@ class MainActivity : Activity() {
 
     private fun openExternalSignIn(uri: Uri) {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
-            Toast.makeText(
-                this,
-                "Login dibuka di browser. Kembali ke mYouTube setelah selesai; sesi mungkin tidak otomatis tersinkron.",
-                Toast.LENGTH_LONG
-            ).show()
+            // Google authentication must run in the user's browser profile.
+            // Chrome Custom Tabs shares that browser session without exposing
+            // Google credentials or copying cookies into this app's WebView.
+            val customTab = androidx.browser.customtabs.CustomTabsIntent.Builder()
+                .setShowTitle(false)
+                .build()
+            customTab.launchUrl(this, uri)
         } catch (_: Exception) {
-            Toast.makeText(this, "Browser untuk login tidak ditemukan.", Toast.LENGTH_LONG).show()
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, uri))
+            } catch (_: Exception) {
+                Toast.makeText(this, "A browser for Google sign-in could not be opened.", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
