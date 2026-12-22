@@ -8,18 +8,52 @@ import android.widget.TextView
 import android.widget.Toast
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.View
 import android.widget.Switch
+import android.widget.FrameLayout
+import android.widget.ScrollView
+import com.example.liquidglass.GlassMaterial
+import com.example.liquidglass.LiquidGlassView
 
 class SettingsActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("myoutube_settings", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val root = FrameLayout(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(28, 32, 48), Color.rgb(8, 10, 16), Color.rgb(18, 32, 38))
+            )
+        }
+        val glass = LiquidGlassView(this).apply {
+            material = GlassMaterial.REGULAR
+            cornerRadius = 30f * resources.displayMetrics.density
+            blurAmount = 0.13f
+            saturation = 150f
+            aberrationIntensity = 1.0f
+            dispersionStrength = 0.07f
+            bevelWidth = 22f
+            refractionHeight = 16f
+            enableAdaptiveTint = true
+            enableSensorHighlight = true
+            enableDynamicBackground = true
+            glassTint = 0x20FFFFFF
+            setBackgroundColor(Color.TRANSPARENT)
+            clipToPadding = false
+        }
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setPadding(0, 0, 0, 0)
+        }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val inset = (20 * resources.displayMetrics.density).toInt()
             setPadding(inset, inset, inset, inset)
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(Color.TRANSPARENT)
         }
         content.addView(TextView(this).apply {
             text = "Pengaturan"
@@ -66,7 +100,20 @@ class SettingsActivity : Activity() {
             setOnClickListener { finish() }
         })
         NativeUi.styleTree(content)
-        setContentView(content)
+        scroll.addView(content)
+        glass.addView(scroll, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        root.addView(glass, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ).apply {
+            val margin = (16 * resources.displayMetrics.density).toInt()
+            setMargins(margin, margin, margin, margin)
+        })
+        glass.backdropSource = root
+        setContentView(root)
     }
 
     private fun toggle(title: String, description: String, key: String, defaultValue: Boolean): LinearLayout {
@@ -93,7 +140,7 @@ class SettingsActivity : Activity() {
         row.addView(TextView(this).apply {
             text = description
             textSize = 13f
-            setTextColor(Color.rgb(180, 180, 180))
+            setTextColor(Color.rgb(205, 207, 216))
             setPadding(0, 4, 0, 0)
         })
         return row
