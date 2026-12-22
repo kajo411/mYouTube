@@ -72,3 +72,18 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Run:** [Android CI #251](https://github.com/kajo411/mYouTube/actions/runs/51136674475)
 
 - **Website publish:** Tiiny Host update completed successfully at https://myoutube.tiiny.site. The separate GitHub Pages workflow failed at “Configure GitHub Pages”; GitHub Pages is not the primary hosting target.
+
+
+## 2026-12-23 — Native header removal
+
+### Build #251 verification
+- **APK:** [mYouTube v1.97 RC (Build #251)](https://github.com/kajo411/mYouTube/releases/tag/v1.97)
+- **Emulator finding:** Confirmed the visible “mYouTube” header is an Android native ActionBar (`android:id/action_bar_container` / `android:id/action_bar`), not YouTube Web content. The ActionBar was still being created despite the intended no-action-bar theme.
+- **CI:** Success.
+- **Emulator:** Installed and inspected Build #251; issue reproduced and identified.
+
+### Build #252
+- **Commit:** [6552b6e3c2b8d9564a83174e4a469b1f533a9497](https://github.com/kajo411/mYouTube/commit/6552b6e3c2b8d9564a83174e4a469b1f533a9497)
+- **Change:** Explicitly disable `android:windowActionBar` in the app theme while retaining the title-free black full-screen theme.
+- **CI:** Pending.
+- **Emulator retest:** Pending Build #252 APK.
