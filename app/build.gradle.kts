@@ -28,7 +28,7 @@ android {
     defaultConfig {
         applicationId = "com.kajo.myoutube"
         minSdk = 23
-        targetSdk = 35
+        targetSdk = 34
         versionCode = 2
         versionName = "0.1.0-beta.1"
     }
