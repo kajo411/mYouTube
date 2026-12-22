@@ -271,6 +271,7 @@ class MainActivity : Activity() {
                 applyDarkReaderToPage(url)
                 applyAdBlockCosmetics(url)
                 installPlaybackLifecycleHooks(url)
+                installBackgroundPlaybackCompatibility(url)
                 updatePipParamsFromVideo()
                 updateStatusBarIconContrast()
             }
@@ -392,6 +393,64 @@ class MainActivity : Activity() {
         """.trimIndent()
         if (enabled) webView.evaluateJavascript(script, null)
         else stopPlaybackKeepAlive()
+    }
+
+    /**
+     * Keeps YouTube's page lifecycle visible while Android backgrounds the WebView.
+     * Adapted from alkisqwe/Youtube-Background (CC0-1.0).
+     */
+    private fun installBackgroundPlaybackCompatibility(url: String) {
+        if (!settingsPrefs.getBoolean("background_playback", true)) return
+        val host = Uri.parse(url).host.orEmpty().lowercase()
+        if (host != "youtube.com" && !host.endsWith(".youtube.com") &&
+            host != "youtube-nocookie.com" && !host.endsWith(".youtube-nocookie.com")
+        ) return
+
+        val script = """
+            (function() {
+              if (window.__myoutubeBackgroundCompatibility) return;
+              window.__myoutubeBackgroundCompatibility = true;
+
+              // Android WebView can report the document as hidden when the app is backgrounded.
+              try {
+                Object.defineProperties(document, {
+                  hidden: { configurable: true, get: function() { return false; } },
+                  visibilityState: { configurable: true, get: function() { return 'visible'; } }
+                });
+              } catch (error) {
+                console.warn('mYouTube: visibility override unavailable', error);
+              }
+
+              // Prevent page listeners from pausing media solely due to a visibility transition.
+              window.addEventListener('visibilitychange', function(event) {
+                event.stopImmediatePropagation();
+              }, true);
+
+              // Keep YouTube's activity watchdog alive using the same lightweight Alt-key pulse
+              // used by the upstream extension. This does not synthesize touch or click input.
+              function sendAltPulse() {
+                [ 'keydown', 'keyup' ].forEach(function(type) {
+                  document.dispatchEvent(new KeyboardEvent(type, {
+                    bubbles: true,
+                    cancelable: true,
+                    key: 'Alt',
+                    code: 'AltLeft',
+                    keyCode: 18,
+                    which: 18
+                  }));
+                });
+              }
+              function schedulePulse() {
+                var jitter = Math.floor(Math.random() * 10000) - 5000;
+                window.setTimeout(function() {
+                  sendAltPulse();
+                  schedulePulse();
+                }, Math.max(60000 + jitter, 1000));
+              }
+              schedulePulse();
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script, null)
     }
 
     inner class PlaybackBridge {
