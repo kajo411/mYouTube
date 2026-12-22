@@ -18,13 +18,13 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
+import android.app.Activity
 import androidx.webkit.WebViewCompat
 import com.kajo.myoutube.browser.DomainGuard
 import com.kajo.myoutube.browser.WindowGuard
 import com.kajo.myoutube.adblock.AdBlockEngine
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var offlinePanel: LinearLayout
     private val homeUrl = "https://m.youtube.com/"
@@ -98,6 +98,10 @@ class MainActivity : AppCompatActivity() {
         webView.settings.allowContentAccess = false
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
+                return if (AdBlockEngine.shouldBlock(request.url.toString())) AdBlockEngine.emptyResponse() else null
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
                 val host = uri.host ?: return true
