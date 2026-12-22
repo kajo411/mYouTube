@@ -195,26 +195,33 @@ class SettingsActivity : Activity() {
             val copied = contentResolver.openInputStream(uri)?.use { input ->
                 FileOutputStream(target).use { output ->
                     val buffer = ByteArray(8192)
+                    val pngSignature = byteArrayOf(
+                        0x89.toByte(), 0x50, 0x4E, 0x47,
+                        0x0D, 0x0A, 0x1A, 0x0A
+                    )
                     var total = 0L
                     var firstChunk = true
-                    while (true) {
+                    var valid = true
+                    while (valid) {
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
-                        if (total > MAX_ICON_BYTES) return@use false
+                        if (total > MAX_ICON_BYTES) {
+                            valid = false
+                            break
+                        }
                         if (firstChunk) {
-                            val pngSignature = byteArrayOf(
-                                0x89.toByte(), 0x50, 0x4E, 0x47,
-                                0x0D, 0x0A, 0x1A, 0x0A
-                            )
                             if (count < pngSignature.size ||
                                 !buffer.copyOfRange(0, pngSignature.size).contentEquals(pngSignature)
-                            ) return@use false
+                            ) {
+                                valid = false
+                                break
+                            }
                             firstChunk = false
                         }
                         output.write(buffer, 0, count)
                     }
-                    !firstChunk
+                    valid && !firstChunk
                 }
             } ?: false
             if (!copied) {
