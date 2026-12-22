@@ -39,7 +39,7 @@ class PlaybackKeepAliveService : Service() {
         when (intent?.action) {
             ACTION_STOP -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
-                else @Suppress("DEPRECATION") stopForeground(true)
+                else stopForeground(true)
                 stopSelf()
                 return START_NOT_STICKY
             }
