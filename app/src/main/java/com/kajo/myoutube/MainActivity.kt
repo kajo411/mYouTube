@@ -467,8 +467,8 @@ class MainActivity : Activity() {
                     }, 450L)
                 } else {
                     videoIsPlaying = false
+                    // Keep the paused media session available so the notification can resume playback.
                     updateMediaPlaybackState(false)
-                    stopPlaybackKeepAlive()
                 }
                 updatePipParamsFromVideo()
             }
