@@ -33,13 +33,9 @@ object NativeUi {
         } else Color.BLACK
     }
 
-    fun surface(context: Context): Int =
-        systemColor(context, if (isDark(context)) "system_neutral1_900" else "system_neutral1_10",
-            android.R.attr.colorBackground)
+    fun surface(context: Context): Int = Color.BLACK
 
-    fun surfaceContainer(context: Context): Int =
-        systemColor(context, if (isDark(context)) "system_neutral1_800" else "system_neutral1_50",
-            android.R.attr.colorBackground)
+    fun surfaceContainer(context: Context): Int = Color.BLACK
 
     fun onSurface(context: Context): Int =
         systemColor(context, if (isDark(context)) "system_neutral1_100" else "system_neutral1_900",
