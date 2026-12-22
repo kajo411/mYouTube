@@ -24,7 +24,7 @@ A lightweight Android app that brings YouTube Mobile into a clean, full-screen W
 
 ## Requirements
 
-- Android 7.0 (API 24) or newer.
+- Android 15 (API 35) or newer.
 - JDK 17.
 - Android SDK 36.
 
