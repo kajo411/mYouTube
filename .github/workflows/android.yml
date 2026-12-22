@@ -26,6 +26,16 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.6.1"
+      - name: Set up Node.js for Dark Reader
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Bundle official Dark Reader engine
+        run: |
+          npm install --prefix /tmp/myoutube-darkreader --no-audit --no-fund --ignore-scripts darkreader@4.9.135
+          mkdir -p app/src/main/assets
+          cp /tmp/myoutube-darkreader/node_modules/darkreader/darkreader.min.js app/src/main/assets/darkreader.min.js
+          test -s app/src/main/assets/darkreader.min.js
       - name: Build debug APK (phone toolchain validation)
         run: gradle --no-daemon --stacktrace assembleDebug
       - name: Set fixed APK filename

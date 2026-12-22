@@ -46,6 +46,9 @@ class MainActivity : Activity() {
     private lateinit var offlinePanel: LinearLayout
     private val settingsPrefs by lazy { getSharedPreferences("myoutube_settings", MODE_PRIVATE) }
     private val homeUrl = "https://m.youtube.com/"
+    private val darkReaderSource by lazy(LazyThreadSafetyMode.NONE) {
+        assets.open("darkreader.min.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
+    }
     @Volatile private var videoIsPlaying = false
     private val statusBarHandler = Handler(Looper.getMainLooper())
     private val statusBarCheck = object : Runnable {
@@ -265,7 +268,7 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 applySystemFontToWebPage(url)
-                applyForcedDarkToPage(url)
+                applyDarkReaderToPage(url)
                 applyAdBlockCosmetics(url)
                 installPlaybackLifecycleHooks(url)
                 updatePipParamsFromVideo()
@@ -474,30 +477,43 @@ class MainActivity : Activity() {
         webView.settings.mediaPlaybackRequiresUserGesture =
             !settingsPrefs.getBoolean("background_playback", true)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
-            val mode = if (settingsPrefs.getBoolean("force_dark", true)) {
-                WebSettingsCompat.FORCE_DARK_ON
-            } else {
-                WebSettingsCompat.FORCE_DARK_OFF
-            }
-            WebSettingsCompat.setForceDark(webView.settings, mode)
+            // Dark Reader is the only page dark-mode engine; prevent WebView double-inversion.
+            WebSettingsCompat.setForceDark(webView.settings, WebSettingsCompat.FORCE_DARK_OFF)
         }
     }
 
-    private fun applyForcedDarkToPage(url: String) {
+    /**
+     * Runs the official Dark Reader API inside YouTube's WebView document.
+     * The engine is bundled locally by CI, so page styling does not depend on a CDN.
+     */
+    private fun applyDarkReaderToPage(url: String) {
         if (!settingsPrefs.getBoolean("force_dark", true)) return
-        val script = """
-            (function() {
-              var id = 'myoutube-color-scheme';
-              var style = document.getElementById(id);
-              if (!style) {
-                style = document.createElement('style');
-                style.id = id;
-                (document.head || document.documentElement).appendChild(style);
-              }
-              style.textContent = 'html { color-scheme: dark; }';
-            })();
-        """.trimIndent()
-        webView.evaluateJavascript(script, null)
+        val host = Uri.parse(url).host.orEmpty().lowercase()
+        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
+
+        try {
+            val script = """
+                (function() {
+                  if (window.__myoutubeDarkReaderEnabled) return;
+                  try {
+                    ${darkReaderSource}
+                    if (!window.DarkReader || typeof window.DarkReader.enable !== 'function') return;
+                    window.DarkReader.enable({
+                      brightness: 100,
+                      contrast: 90,
+                      sepia: 0
+                    });
+                    document.documentElement.style.colorScheme = 'dark';
+                    window.__myoutubeDarkReaderEnabled = true;
+                  } catch (error) {
+                    console.warn('mYouTube: Dark Reader could not be enabled', error);
+                  }
+                })();
+            """.trimIndent()
+            webView.evaluateJavascript(script, null)
+        } catch (error: Exception) {
+            android.util.Log.w("mYouTube", "Unable to load bundled Dark Reader", error)
+        }
     }
 
     /** Keep the system status bar solid black with light icons. */
