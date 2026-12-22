@@ -29,8 +29,8 @@ android {
         applicationId = "com.kajo.myoutube"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.1.0-beta.1"
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
+        versionName = System.getenv("VERSION_NAME") ?: "0.1.0-beta.1"
     }
 
     signingConfigs {

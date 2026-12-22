@@ -52,17 +52,68 @@ jobs:
           curl --fail --location --silent --show-error --retry 3 --retry-all-errors https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt --output /tmp/hagezi-pro.txt
           awk 'substr($0,1,2)=="||" && substr($0,length($0),1)=="^" { domain=substr($0,3,length($0)-3); if (domain ~ /^[A-Za-z0-9.-]+$/) print tolower(domain) }' /tmp/hagezi-pro.txt | LC_ALL=C sort -u > app/src/main/assets/hagezi-pro-domains.txt
           test "$(wc -l < app/src/main/assets/hagezi-pro-domains.txt)" -gt 10000
-      - name: Build debug APK (phone toolchain validation)
+      - name: Calculate version and Android version code
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        id: version
+        shell: bash
+        run: |
+          VERSION="1.$(printf '%02d' "$((GITHUB_RUN_NUMBER - 154))")"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
+      - name: Prepare permanent release signing key
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in SIGNING_KEYSTORE_BASE64 SIGNING_STORE_PASSWORD SIGNING_KEY_ALIAS SIGNING_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing repository Actions secret: $name"
+              exit 1
+            fi
+          done
+          KEYSTORE_PATH="$RUNNER_TEMP/myoutube-release.jks"
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          echo "SIGNING_KEYSTORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "SIGNING_STORE_PASSWORD=$SIGNING_STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "SIGNING_KEY_ALIAS=$SIGNING_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "SIGNING_KEY_PASSWORD=$SIGNING_KEY_PASSWORD" >> "$GITHUB_ENV"
+      - name: Build signed Release APK
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: gradle --no-daemon --stacktrace assembleRelease
+      - name: Build debug APK for pull requests and non-main pushes
+        if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
         run: gradle --no-daemon --stacktrace assembleDebug
       - name: Set fixed APK filename
         id: name_apk
         shell: bash
         run: |
-          APK_PATH="app/build/outputs/apk/debug/mYouTube.apk"
-          mv app/build/outputs/apk/debug/app-debug.apk "$APK_PATH"
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            SOURCE_APK="app/build/outputs/apk/release/app-release.apk"
+          else
+            SOURCE_APK="app/build/outputs/apk/debug/app-debug.apk"
+          fi
+          APK_PATH="app/build/outputs/apk/mYouTube.apk"
+          mkdir -p "$(dirname "$APK_PATH")"
+          cp "$SOURCE_APK" "$APK_PATH"
           echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+      - name: Verify signed APK certificate
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" verify --verbose --print-certs "${{ steps.name_apk.outputs.apk_path }}"
       - name: Run Android Lint
-        run: gradle --no-daemon --stacktrace lintDebug
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            gradle --no-daemon --stacktrace lintRelease
+          else
+            gradle --no-daemon --stacktrace lintDebug
+          fi
       - name: Export resolved runtime dependencies
         run: |
           mkdir -p audit
@@ -81,11 +132,6 @@ jobs:
           path: audit/debug-runtime-dependencies.txt
           if-no-files-found: error
           retention-days: 7
-      - name: Calculate semantic Beta version
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-        id: version
-        shell: bash
-        run: echo "version=1.$(printf '%02d' "$((GITHUB_RUN_NUMBER - 154))")" >> "$GITHUB_OUTPUT"
       - name: Publish GitHub Beta Release
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: softprops/action-gh-release@v2
