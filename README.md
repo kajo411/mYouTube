@@ -5,7 +5,8 @@ A focused Android WebView kiosk shell for `https://m.youtube.com/`.
 ## Current scope (Beta 0.1)
 
 - Opens YouTube Mobile directly; no address bar or in-app tabs.
-- Native Back, Reload, and Home controls.
+- Native Back, Reload, and Home controls in a bottom frosted-glass toolbar.
+- Dynamic status-bar icon contrast based on the visible page (light or dark icons); the status-bar background is not forcibly recolored.
 - Blocks WebView popups and denies navigation outside the allowlist.
 - Lightweight ad-request filtering is always enabled (no user toggle).
 - Offline panel with Retry.
