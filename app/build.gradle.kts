@@ -70,6 +70,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("com.github.Edsuns.AdblockAndroid:ad-filter:1.0")
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.browser:browser:1.8.0")
     implementation("androidx.core:core-ktx:1.15.0")

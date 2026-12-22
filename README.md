@@ -9,7 +9,7 @@ A lightweight Android app for YouTube Mobile, built with a native WebView and a 
 - YouTube Mobile in a focused, full-screen WebView.
 - Native Back, Reload, and Home navigation.
 - Liquid Glass toolbar and Settings surfaces.
-- Ad and tracker filtering (basic; not equivalent to uBlock Origin).
+- AdGuard-compatible network and cosmetic filtering in WebView, with AdGuard Base and Tracking Protection subscriptions.
 - Optional dark mode, background playback, and Picture-in-Picture.
 - Offline screen with Retry.
 - Google sign-in opens in the system browser.
@@ -47,7 +47,7 @@ GitHub Actions builds the debug APK, runs Android Lint, and uploads the APK and 
 
 - This project is in Beta; test on a real device before relying on it.
 - Background playback and PiP depend on Android, WebView, and YouTube behavior.
-- Ad filtering is lightweight and cannot guarantee removal of every YouTube ad.
+- Ad filtering uses the third-party AdblockAndroid engine (LGPL-2.1) with AdGuard filter lists. Ads delivered inside the same YouTube video stream may remain, and filter updates require an internet connection.
 - Liquid Glass effects may vary with Android version and device performance.
 
 ## License

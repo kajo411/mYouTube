@@ -40,11 +40,13 @@ import androidx.webkit.WebViewFeature
 import com.kajo.myoutube.browser.DomainGuard
 import com.kajo.myoutube.browser.WindowGuard
 import com.kajo.myoutube.adblock.AdBlockEngine
+import io.github.edsuns.adfilter.AdFilter
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var offlinePanel: LinearLayout
     private val settingsPrefs by lazy { getSharedPreferences("myoutube_settings", MODE_PRIVATE) }
+    private val adGuardFilter by lazy { AdFilter.get() }
     private val homeUrl = "https://m.youtube.com/"
     @Volatile private var videoIsPlaying = false
     private val statusBarHandler = Handler(Looper.getMainLooper())
@@ -212,15 +214,18 @@ class MainActivity : Activity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
                 // Only filter network subresources. Never block a page navigation,
                 // which keeps YouTube navigation and sign-in flows unaffected.
-                return if (
-                    settingsPrefs.getBoolean("adblock_enabled", true) &&
-                    !request.isForMainFrame &&
-                    AdBlockEngine.shouldBlock(request.url.toString())
-                ) {
-                    AdBlockEngine.emptyResponse()
-                } else {
-                    null
+                if (!settingsPrefs.getBoolean("adblock_enabled", true) || request.isForMainFrame) {
+                    return null
                 }
+                // AdGuard-compatible rules are evaluated first. Keep the conservative
+                // host/path matcher as a fallback for requests not covered by a list.
+                val adGuardResponse = runCatching {
+                    adGuardFilter.shouldIntercept(view, request).resourceResponse
+                }.getOrNull()
+                if (adGuardResponse != null) return adGuardResponse
+                return if (AdBlockEngine.shouldBlock(request.url.toString())) {
+                    AdBlockEngine.emptyResponse()
+                } else null
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -238,6 +243,7 @@ class MainActivity : Activity() {
                 offlinePanel.visibility = View.GONE
                 webView.visibility = View.VISIBLE
                 if (settingsPrefs.getBoolean("adblock_enabled", true)) {
+                    runCatching { adGuardFilter.performScript(view, url) }
                 }
                 updateStatusBarIconContrast()
             }
@@ -259,6 +265,8 @@ class MainActivity : Activity() {
                 if (request.isForMainFrame && !hasInternet()) showOffline()
             }
         }
+        // Register AdGuard cosmetic/scriptlet bridges before the first page load.
+        runCatching { adGuardFilter.setupWebView(webView) }
         webView.setDownloadListener { _, _, _, _, _ ->
             Toast.makeText(this, "Unduhan dinonaktifkan di mode kiosk.", Toast.LENGTH_SHORT).show()
         }
