@@ -33,7 +33,7 @@ jobs:
       - name: Export resolved runtime dependencies
         run: |
           mkdir -p audit
-          gradle --no-daemon --stacktrace dependencies --configuration debugRuntimeClasspath > audit/debug-runtime-dependencies.txt
+          gradle --no-daemon --stacktrace :app:dependencies --configuration debugRuntimeClasspath > audit/debug-runtime-dependencies.txt
       - name: Upload Beta APK
         uses: actions/upload-artifact@v4
         with:
