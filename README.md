@@ -1,49 +1,97 @@
 # mYouTube
 
-A focused Android WebView kiosk shell for `https://m.youtube.com/`.
+A lightweight Android app that opens **YouTube Mobile** in a focused, kiosk-style WebView.
 
-## Current scope (Beta 0.1)
+> **Status: Beta** — builds are for testing. The app has not been declared stable.
 
-- Opens YouTube Mobile directly; no address bar or in-app tabs.
-- Native Back, Reload, and Home controls in a bottom toolbar using Material icons only.
-- Native Android surfaces; the web page uses the system font stack.
-- Dynamic status-bar icon contrast based on the visible page.
-- Blocks WebView popups and denies navigation outside the allowlist.
-- Lightweight ad-request filtering is always enabled (no user toggle).
-- Offline panel with Retry.
-- Google account sign-in is handed to the system browser.
+## Features
 
-## Important limitations
-
-- This is a Beta build, not a verified stable release.
-- Google sign-in cookies are not guaranteed to be shared between the system browser and WebView. The real-device login flow must be tested.
-- The ad filter is intentionally conservative and is **not** equivalent to EasyList/uBlock Origin. YouTube serves ads and playback through overlapping infrastructure; aggressive filtering can break video playback.
-- Android system navigation remains controlled by Android. This app is kiosk-style UI, not device-owner lock-task mode.
-- Domain restrictions are applied to WebView navigations and intercepted requests; platform WebView behavior, redirects, service workers, and browser internals mean this is not a security boundary for hostile content.
+- Opens `https://m.youtube.com/` directly, without an address bar, tabs, or an in-app header.
+- Bottom navigation with native **Back**, **Reload**, and **Home** controls.
+- Native Android UI surfaces and system fonts.
+- An opaque status bar whose color follows the visible webpage, with matching icon contrast.
+- WebView pop-ups are blocked and navigation is restricted to the app's domain allowlist.
+- Lightweight ad-request filtering is always enabled.
+- Offline screen with a **Retry** action.
+- Google sign-in is handed off to the system browser.
 
 ## Build
 
-Open the project in Android Studio, or run:
+### Requirements
+
+- Android SDK
+- JDK 17 or newer
+- Gradle 9.6.1
+- Android Gradle Plugin 9.3.1
+
+The project targets Android SDK 34 and compiles against SDK 35. The CI workflow uses JDK 17.
+
+### Build a debug APK
+
+Open the project in Android Studio or a compatible Android build environment, then run:
 
 ```bash
 gradle assembleDebug
 ```
 
-APK output: `app/build/outputs/apk/debug/app-debug.apk`.
+The APK is generated at:
 
-## Signed updates
+```
+app/build/outputs/apk/debug/app-debug.apk
+```
 
-- Keep the same application ID: `com.kajo.myoutube`.
-- Every published update must use the same private signing key and a higher `versionCode`.
-- Create a Git tag beginning with `v` (for example, `v0.1.0-beta.1`) to trigger a signed APK build and GitHub Release.
-- Configure these repository Actions secrets before creating the first release tag:
-  - `SIGNING_KEYSTORE_BASE64`
-  - `SIGNING_KEY_ALIAS`
-  - `SIGNING_STORE_PASSWORD`
-  - `SIGNING_KEY_PASSWORD`
+Run Android lint checks with:
 
-The keystore and passwords must never be committed to this repository.
+```bash
+gradle lintDebug
+```
+
+## Local release signing
+
+Release signing is configured to read credentials from a local `keystore.properties` file or environment variables. Keep the keystore and its passwords private.
+
+Example `keystore.properties` structure (replace the placeholder values locally):
+
+```properties
+storeFile=/absolute/path/to/your-release-key.jks
+storePassword=YOUR_STORE_PASSWORD
+keyAlias=YOUR_KEY_ALIAS
+keyPassword=YOUR_KEY_PASSWORD
+```
+
+Then build:
+
+```bash
+gradle assembleRelease
+```
+
+The signed APK is generated at:
+
+```
+app/build/outputs/apk/release/app-release.apk
+```
+
+**Never commit** `keystore.properties`, keystore files, or signing passwords. Keep the same private key for future updates and increase `versionCode` for each installable update.
+
+## Continuous integration
+
+GitHub Actions runs on pushes to `main` and `cogo-phone-build`, pull requests targeting `main`, and manual dispatches. It:
+
+1. Builds the debug APK.
+2. Runs Android lint.
+3. Exports the resolved debug runtime dependencies.
+4. Uploads the debug APK and dependency report as workflow artifacts.
+
+CI artifacts are **unsigned debug builds** and are retained for 7 days. CI does not receive the private release keystore and does not publish signed releases.
+
+## Known limitations
+
+- This is a Beta project; real-device testing is still required.
+- Google sign-in may not share cookies between the external browser and the WebView. The complete login flow needs device testing.
+- Ad filtering is intentionally lightweight. It is not equivalent to EasyList or uBlock Origin, and aggressive filtering can interfere with YouTube playback.
+- Android system navigation remains under Android's control. The app is kiosk-style, not device-owner lock-task mode.
+- Domain restrictions are not a security boundary against hostile web content. WebView redirects, service workers, and platform behavior can affect navigation.
 
 ## License
 
-The project source is provided under the MIT License. AndroidX libraries and Android Gradle Plugin retain their respective licenses.
+The project source is provided under the MIT License. AndroidX libraries and the Android Gradle Plugin retain their respective licenses.
