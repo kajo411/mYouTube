@@ -3,6 +3,8 @@ name: Android CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'LATEST_CHANGES.md'
   pull_request:
     branches: [main]
 permissions:
@@ -160,4 +162,3 @@ jobs:
             --form "chat_id=${TELEGRAM_CHAT_ID}" \
             --form "document=@${APK_PATH};type=application/vnd.android.package-archive" \
             --form-string "caption=mYouTube Release Candidate APK | Branch: ${BRANCH_NAME} | Build: ${RUN_URL}"
-
