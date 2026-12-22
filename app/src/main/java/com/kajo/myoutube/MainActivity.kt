@@ -19,7 +19,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import android.app.Activity
-import androidx.webkit.WebViewCompat
+import androidx.webkit.WebSettingsCompat
 import com.kajo.myoutube.browser.DomainGuard
 import com.kajo.myoutube.browser.WindowGuard
 import com.kajo.myoutube.adblock.AdBlockEngine
@@ -128,12 +128,12 @@ class MainActivity : Activity() {
         webView.setDownloadListener { _, _, _, _, _ ->
             Toast.makeText(this, "Unduhan dinonaktifkan di mode kiosk.", Toast.LENGTH_SHORT).show()
         }
-        WebViewCompat.setSafeBrowsingEnabled(webView, true)
+        WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, true)
         webView.setOnCreateContextMenuListener { menu, _, _ -> menu.clear() }
         WindowGuard.disablePopups(webView)
         webView.setBackgroundColor(Color.BLACK)
         webView.visibility = View.VISIBLE
-        webView.setWebContentsDebuggingEnabled(false)
+        WebView.setWebContentsDebuggingEnabled(false)
         webView.setInitialScale(0)
         webView.settings.userAgentString = webView.settings.userAgentString
     }
