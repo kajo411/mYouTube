@@ -38,6 +38,7 @@ import android.util.Rational
 import androidx.core.content.ContextCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
+import androidx.webkit.WebViewCompat
 import com.kajo.myoutube.browser.DomainGuard
 import com.kajo.myoutube.browser.WindowGuard
 import com.kajo.myoutube.adblock.AdBlockEngine
@@ -193,6 +194,7 @@ class MainActivity : Activity() {
         webView.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
         webView.settings.databaseEnabled = true
         webView.settings.javaScriptEnabled = true
+        installBackgroundPlaybackDocumentStartScript()
         webView.settings.mediaPlaybackRequiresUserGesture = !settingsPrefs.getBoolean("background_playback", true)
         webView.addJavascriptInterface(PlaybackBridge(), "MyoutubePlayback")
         // Use Android's default sans-serif as the WebView generic font fallback.
@@ -206,30 +208,11 @@ class MainActivity : Activity() {
         webView.settings.allowContentAccess = false
         webView.webChromeClient = object : WebChromeClient() {
             override fun onShowCustomView(view: View, callback: CustomViewCallback) {
-                if (customVideoView != null) {
-                    callback.onCustomViewHidden()
-                    return
-                }
-                customVideoView = view
-                customVideoViewCallback = callback
-                previousSystemUiVisibility = window.decorView.systemUiVisibility
-                previousRequestedOrientation = requestedOrientation
-                webView.visibility = View.GONE
-                rootContainer.addView(
-                    view,
-                    FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.MATCH_PARENT
-                    )
-                )
-                window.decorView.systemUiVisibility =
-                    (View.SYSTEM_UI_FLAG_FULLSCREEN
-                        or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                        or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                        or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
-                requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                showCustomVideoView(view, callback)
+            }
+
+            override fun onShowCustomView(view: View, requestedOrientation: Int, callback: CustomViewCallback) {
+                showCustomVideoView(view, callback)
             }
 
             override fun onHideCustomView() {
@@ -306,9 +289,9 @@ class MainActivity : Activity() {
         val script = """
             (function() {
               var styleId = 'myoutube-system-font';
-              var css = 'body, body *:not(yt-icon):not(yt-icon *):not(.material-icons):not([class*="icon"]):not(svg):not(svg *) {' +
-                'font-family: system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif !important;' +
-              '}';
+              // Set only the inherited page font. Forcing fonts on every YouTube
+              // control can change player-menu metrics and popup positioning.
+              var css = 'body {font-family: system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif !important;}';
               var style = document.getElementById(styleId);
               if (!style) {
                 style = document.createElement('style');
@@ -414,6 +397,50 @@ class MainActivity : Activity() {
      * Keeps YouTube's page lifecycle visible while Android backgrounds the WebView.
      * Adapted from alkisqwe/Youtube-Background (CC0-1.0).
      */
+    private fun installBackgroundPlaybackDocumentStartScript() {
+        if (!settingsPrefs.getBoolean("background_playback", true)) return
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            android.util.Log.w("mYouTube", "Document-start scripts are unavailable; using page-finished fallback")
+            return
+        }
+        val script = """
+            (function() {
+              if (window.__myoutubeBackgroundCompatibility) return;
+              window.__myoutubeBackgroundCompatibility = true;
+              try {
+                Object.defineProperties(document, {
+                  hidden: { configurable: true, get: function() { return false; } },
+                  visibilityState: { configurable: true, get: function() { return 'visible'; } }
+                });
+              } catch (error) {
+                console.warn('mYouTube: early visibility override unavailable', error);
+              }
+              function suppressBackgroundVisibility(event) {
+                event.stopImmediatePropagation();
+                event.stopPropagation();
+              }
+              document.addEventListener('visibilitychange', suppressBackgroundVisibility, true);
+              window.addEventListener('visibilitychange', suppressBackgroundVisibility, true);
+              document.addEventListener('freeze', suppressBackgroundVisibility, true);
+              window.addEventListener('freeze', suppressBackgroundVisibility, true);
+            })();
+        """.trimIndent()
+        runCatching {
+            WebViewCompat.addDocumentStartJavaScript(
+                webView,
+                script,
+                setOf(
+                    "https://youtube.com",
+                    "https://*.youtube.com",
+                    "https://youtube-nocookie.com",
+                    "https://*.youtube-nocookie.com"
+                )
+            )
+        }.onFailure {
+            android.util.Log.w("mYouTube", "Unable to register document-start playback hook", it)
+        }
+    }
+
     private fun installBackgroundPlaybackCompatibility(url: String) {
         if (!settingsPrefs.getBoolean("background_playback", true)) return
         val host = Uri.parse(url).host.orEmpty().lowercase()
@@ -636,6 +663,13 @@ class MainActivity : Activity() {
     }
 
     override fun onUserLeaveHint() {
+        // This callback happens before the Activity loses foreground state. Mark it
+        // immediately so YouTube's ensuing pause event is treated as backgrounding,
+        // not as an intentional user pause.
+        activityInBackground = true
+        if (videoIsPlaying && settingsPrefs.getBoolean("background_playback", true)) {
+            startPlaybackKeepAlive()
+        }
         super.onUserLeaveHint()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             settingsPrefs.getBoolean("pip_enabled", true) &&
@@ -816,6 +850,36 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) {
         webView.saveState(outState)
         super.onSaveInstanceState(outState)
+    }
+
+    private fun showCustomVideoView(
+        view: View,
+        callback: WebChromeClient.CustomViewCallback
+    ) {
+        if (customVideoView != null) {
+            callback.onCustomViewHidden()
+            return
+        }
+        customVideoView = view
+        customVideoViewCallback = callback
+        previousSystemUiVisibility = window.decorView.systemUiVisibility
+        previousRequestedOrientation = requestedOrientation
+        webView.visibility = View.GONE
+        rootContainer.addView(
+            view,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        window.decorView.systemUiVisibility =
+            (View.SYSTEM_UI_FLAG_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
 
     private fun exitCustomVideoView() {
