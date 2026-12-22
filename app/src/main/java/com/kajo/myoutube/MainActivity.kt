@@ -10,6 +10,8 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.webkit.CookieManager
@@ -34,6 +36,13 @@ class MainActivity : Activity() {
     private lateinit var brandLabel: TextView
     private val homeUrl = "https://m.youtube.com/"
     private val toolbarButtons = mutableMapOf<String, Button>()
+    private val statusBarHandler = Handler(Looper.getMainLooper())
+    private val statusBarCheck = object : Runnable {
+        override fun run() {
+            updateStatusBarIconContrast()
+            statusBarHandler.postDelayed(this, 1500L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -122,6 +131,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        statusBarHandler.removeCallbacks(statusBarCheck)
+        statusBarHandler.post(statusBarCheck)
         brandLabel.text = getSharedPreferences("personalization", MODE_PRIVATE)
             .getString("browser_name", "mYouTube") ?: "mYouTube"
         applyCustomToolbarIcons()
@@ -175,6 +186,11 @@ class MainActivity : Activity() {
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 offlinePanel.visibility = View.GONE
                 webView.visibility = View.VISIBLE
+                updateStatusBarIconContrast()
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                updateStatusBarIconContrast()
             }
 
             override fun onReceivedError(
@@ -196,6 +212,61 @@ class MainActivity : Activity() {
         WebView.setWebContentsDebuggingEnabled(false)
         webView.setInitialScale(0)
         webView.settings.userAgentString = webView.settings.userAgentString
+    }
+
+    /**
+     * Chooses only the status-bar icon contrast. The status-bar background is
+     * intentionally left untouched so the existing edge/background treatment remains intact.
+     */
+    private fun updateStatusBarIconContrast() {
+        if (!::webView.isInitialized || webView.visibility != View.VISIBLE) return
+        val script = """
+            (function() {
+              function opaqueColor(el) {
+                while (el && el !== document.documentElement) {
+                  var c = getComputedStyle(el).backgroundColor;
+                  var m = c.match(/rgba?\\(([^)]+)\\)/);
+                  if (m) {
+                    var p = m[1].split(',').map(function(v){ return parseFloat(v); });
+                    var a = p.length > 3 ? p[3] : 1;
+                    if (a > 0.55) return p;
+                  }
+                  el = el.parentElement;
+                }
+                return null;
+              }
+              var meta = document.querySelector('meta[name="theme-color"]');
+              var color = meta ? meta.content : '';
+              var rgb = color.match(/^#([0-9a-f]{6})$/i);
+              var values = rgb ? [
+                parseInt(rgb[1].slice(0,2),16),
+                parseInt(rgb[1].slice(2,4),16),
+                parseInt(rgb[1].slice(4,6),16)
+              ] : null;
+              if (!values) {
+                var el = document.elementFromPoint(8, 8) || document.body;
+                var found = opaqueColor(el) || opaqueColor(document.body);
+                values = found ? found.slice(0,3) : [20,20,20];
+              }
+              var linear = values.map(function(v) {
+                v = v / 255;
+                return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+              });
+              var luminance = 0.2126*linear[0] + 0.7152*linear[1] + 0.0722*linear[2];
+              return luminance > 0.52 ? 'light' : 'dark';
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script) { result ->
+            val useDarkIcons = result?.trim('"') == "light"
+            val decor = window.decorView
+            val flags = decor.systemUiVisibility
+            val lightFlag = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            decor.systemUiVisibility = if (useDarkIcons) {
+                flags or lightFlag
+            } else {
+                flags and lightFlag.inv()
+            }
+        }
     }
 
     private fun openExternalSignIn(uri: Uri) {
@@ -256,7 +327,13 @@ class MainActivity : Activity() {
         } else if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
     }
 
+    override fun onPause() {
+        statusBarHandler.removeCallbacks(statusBarCheck)
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        statusBarHandler.removeCallbacks(statusBarCheck)
         webView.stopLoading()
         webView.destroy()
         super.onDestroy()
