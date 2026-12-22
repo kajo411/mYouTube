@@ -49,7 +49,7 @@ jobs:
           VERSION="1.$(printf '%02d' "$((GITHUB_RUN_NUMBER - 154))")"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
-          echo "VERSION_NAME=NT-$VERSION" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
       - name: Prepare permanent release signing key
         id: signing
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
