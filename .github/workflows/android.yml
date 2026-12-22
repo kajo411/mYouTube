@@ -153,7 +153,7 @@ jobs:
           body: |
             ## mYouTube GV Beta v${{ steps.version.outputs.version }} — Build #${{ github.run_number }}
 
-**Engine:** GeckoView
+            **Engine:** GeckoView
 
             - [x] Android APK build completed
             - [x] Android Lint completed
