@@ -22,7 +22,11 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import android.app.Activity
+import android.app.PictureInPictureParams
+import android.os.Build
+import android.util.Rational
 import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import com.kajo.myoutube.browser.DomainGuard
 import com.kajo.myoutube.browser.WindowGuard
 import com.kajo.myoutube.adblock.AdBlockEngine
@@ -30,6 +34,7 @@ import com.kajo.myoutube.adblock.AdBlockEngine
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var offlinePanel: LinearLayout
+    private val settingsPrefs by lazy { getSharedPreferences("myoutube_settings", MODE_PRIVATE) }
     private val homeUrl = "https://m.youtube.com/"
     private val statusBarHandler = Handler(Looper.getMainLooper())
     private val statusBarCheck = object : Runnable {
@@ -140,6 +145,7 @@ class MainActivity : Activity() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
         webView.settings.javaScriptEnabled = true
+        webView.settings.mediaPlaybackRequiresUserGesture = !settingsPrefs.getBoolean("background_playback", true)
         // Use Android's default sans-serif as the WebView generic font fallback.
         webView.settings.setStandardFontFamily("sans-serif")
         webView.settings.setSansSerifFontFamily("sans-serif")
@@ -152,7 +158,7 @@ class MainActivity : Activity() {
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
-                return if (AdBlockEngine.shouldBlock(request.url.toString())) AdBlockEngine.emptyResponse() else null
+                return if (settingsPrefs.getBoolean("adblock_enabled", true) && AdBlockEngine.shouldBlock(request.url.toString())) AdBlockEngine.emptyResponse() else null
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -174,6 +180,7 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 applySystemFontToWebPage(url)
+                applyForcedDarkToPage(url)
                 updateStatusBarIconContrast()
             }
 
@@ -189,6 +196,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Unduhan dinonaktifkan di mode kiosk.", Toast.LENGTH_SHORT).show()
         }
         WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, true)
+        applyPlaybackAndDarkSettings()
         webView.setOnCreateContextMenuListener { menu, _, _ -> menu.clear() }
         WindowGuard.disablePopups(webView)
         webView.setBackgroundColor(NativeUi.surface(this))
