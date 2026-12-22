@@ -17,7 +17,6 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.core.content.ContextCompat
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.ContentBlocking
@@ -123,10 +122,9 @@ class MainActivity : Activity() {
                     ?: return GeckoResult.deny()
                 val host = uri.host.orEmpty().lowercase()
                 if (uri.scheme != "https") return GeckoResult.deny()
-                if (DomainGuard.isGoogleSignIn(host)) {
-                    openExternalSignIn(uri)
-                    return GeckoResult.deny()
-                }
+                // Keep Google's first-party sign-in flow in this GeckoSession.
+                // A Custom Tab has a separate cookie store, so YouTube cannot see
+                // the authenticated session created outside GeckoView.
                 if (!DomainGuard.isAllowed(host)) return GeckoResult.deny()
                 return null
             }
@@ -241,15 +239,6 @@ class MainActivity : Activity() {
         } catch (_: Exception) { }
     }
 
-    private fun openExternalSignIn(uri: Uri) {
-        try {
-            androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(false).build().launchUrl(this, uri)
-        } catch (_: Exception) {
-            runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure {
-                Toast.makeText(this, "A browser for Google sign-in could not be opened.", Toast.LENGTH_LONG).show()
-            }
-        }
-    }
 
     private fun persistLastPage(url: String) {
         val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
