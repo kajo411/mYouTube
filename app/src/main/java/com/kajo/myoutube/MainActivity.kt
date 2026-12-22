@@ -136,6 +136,7 @@ class MainActivity : Activity() {
         brandLabel.text = getSharedPreferences("personalization", MODE_PRIVATE)
             .getString("browser_name", "mYouTube") ?: "mYouTube"
         applyCustomToolbarIcons()
+        updateStatusBarIconContrast()
     }
 
     private fun applyCustomToolbarIcons() {
@@ -257,15 +258,18 @@ class MainActivity : Activity() {
             })();
         """.trimIndent()
         webView.evaluateJavascript(script) { result ->
-            val useDarkIcons = result?.trim('"') == "light"
-            val decor = window.decorView
-            val flags = decor.systemUiVisibility
-            val lightFlag = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-            decor.systemUiVisibility = if (useDarkIcons) {
-                flags or lightFlag
-            } else {
-                flags and lightFlag.inv()
-            }
+            setStatusBarDarkIcons(result?.trim('"') == "light")
+        }
+    }
+
+    private fun setStatusBarDarkIcons(useDarkIcons: Boolean) {
+        val decor = window.decorView
+        val flags = decor.systemUiVisibility
+        val lightFlag = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        decor.systemUiVisibility = if (useDarkIcons) {
+            flags or lightFlag
+        } else {
+            flags and lightFlag.inv()
         }
     }
 
@@ -306,6 +310,8 @@ class MainActivity : Activity() {
     private fun showOffline() {
         webView.visibility = View.GONE
         offlinePanel.visibility = View.VISIBLE
+        // Offline panel uses the app's dark glass surface, so keep system icons light.
+        setStatusBarDarkIcons(false)
     }
 
     private fun hasInternet(): Boolean {
