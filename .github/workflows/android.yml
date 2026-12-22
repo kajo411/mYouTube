@@ -62,8 +62,8 @@ jobs:
             exit 0
           fi
           test -s "$APK_PATH"
-          curl --fail --silent --show-error \\
-            --request POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \\
-            --form "chat_id=${TELEGRAM_CHAT_ID}" \\
-            --form "document=@${APK_PATH};type=application/vnd.android.package-archive" \\
+          curl --fail --silent --show-error \
+            --request POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
+            --form "chat_id=${TELEGRAM_CHAT_ID}" \
+            --form "document=@${APK_PATH};type=application/vnd.android.package-archive" \
             --form-string "caption=mYouTube Beta APK | Branch: ${BRANCH_NAME} | Build: ${RUN_URL}"
