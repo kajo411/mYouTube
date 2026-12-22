@@ -2,14 +2,13 @@ package com.kajo.myoutube
 
 import android.app.Activity
 import android.os.Bundle
-import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import android.content.res.ColorStateList
 import android.graphics.Color
-import com.google.android.material.materialswitch.MaterialSwitch
+import android.widget.Switch
 
 class SettingsActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("myoutube_settings", MODE_PRIVATE) }
@@ -76,7 +75,7 @@ class SettingsActivity : Activity() {
             val vertical = (10 * resources.displayMetrics.density).toInt()
             setPadding(0, vertical, 0, vertical)
         }
-        row.addView(MaterialSwitch(this).apply {
+        row.addView(Switch(this).apply {
             text = title
             textSize = 16f
             setTextColor(Color.WHITE)
