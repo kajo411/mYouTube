@@ -179,12 +179,13 @@ class MainActivity : Activity() {
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
+                if (uri.scheme != "https") return true
                 val host = uri.host ?: return true
                 if (DomainGuard.isGoogleSignIn(host)) {
                     openExternalSignIn(uri)
                     return true
                 }
-                return !DomainGuard.isAllowed(host) || uri.scheme != "https"
+                return !DomainGuard.isAllowed(host)
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
