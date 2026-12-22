@@ -96,13 +96,15 @@ jobs:
         shell: bash
         run: |
           if [ "${{ steps.signing.outputs.signing_ready }}" = "true" ]; then
-            SOURCE_APK="app/build/outputs/apk/release/app-release.apk"
+            SOURCE_APK="$(find app/build/outputs/apk -type f -name '*arm64-v8a*release*.apk' -print -quit)"
           else
-            SOURCE_APK="app/build/outputs/apk/debug/app-debug.apk"
+            SOURCE_APK="$(find app/build/outputs/apk -type f -name '*arm64-v8a*debug*.apk' -print -quit)"
           fi
+          test -n "$SOURCE_APK"
           APK_PATH="app/build/outputs/apk/mYouTube.apk"
           mkdir -p "$(dirname "$APK_PATH")"
           cp "$SOURCE_APK" "$APK_PATH"
+          test -s "$APK_PATH"
           echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
       - name: Verify signed APK certificate
         if: ${{ steps.signing.outputs.signing_ready == 'true' }}

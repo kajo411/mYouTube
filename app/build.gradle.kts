@@ -22,6 +22,17 @@ android {
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
         versionName = System.getenv("VERSION_NAME") ?: "0.1.0-beta.1"
     }
+
+    // GeckoView ships native libraries for multiple ABIs. Only package ARM64
+    // for the current target device so unused native engines are not shipped.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a")
+            isUniversalApk = false
+        }
+    }
     signingConfigs {
         if (!releaseStoreFile.isNullOrBlank() && !releaseStorePassword.isNullOrBlank() &&
             !releaseKeyAlias.isNullOrBlank() && !releaseKeyPassword.isNullOrBlank()
