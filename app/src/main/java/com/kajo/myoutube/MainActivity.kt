@@ -172,6 +172,9 @@ class MainActivity : Activity() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
         webView.settings.javaScriptEnabled = true
+        // Use Android's default sans-serif as the WebView generic font fallback.
+        webView.settings.setStandardFontFamily("sans-serif")
+        webView.settings.setSansSerifFontFamily("sans-serif")
         webView.settings.domStorageEnabled = true
         webView.settings.loadsImagesAutomatically = true
         webView.settings.setSupportMultipleWindows(false)
@@ -201,6 +204,7 @@ class MainActivity : Activity() {
             }
 
             override fun onPageFinished(view: WebView, url: String) {
+                applySystemFontToWebPage(url)
                 updateStatusBarIconContrast()
             }
 
@@ -223,6 +227,32 @@ class MainActivity : Activity() {
         WebView.setWebContentsDebuggingEnabled(false)
         webView.setInitialScale(0)
         webView.settings.userAgentString = webView.settings.userAgentString
+    }
+
+    /**
+     * Applies the device UI font to YouTube text while preserving icon and SVG fonts.
+     * The injected stylesheet also styles elements added later by YouTube's dynamic UI.
+     */
+    private fun applySystemFontToWebPage(url: String) {
+        val host = Uri.parse(url).host.orEmpty().lowercase()
+        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
+
+        val script = """
+            (function() {
+              var styleId = 'myoutube-system-font';
+              var css = 'body, body *:not(yt-icon):not(yt-icon *):not(.material-icons):not([class*="icon"]):not(svg):not(svg *) {' +
+                'font-family: system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif !important;' +
+              '}';
+              var style = document.getElementById(styleId);
+              if (!style) {
+                style = document.createElement('style');
+                style.id = styleId;
+                (document.head || document.documentElement).appendChild(style);
+              }
+              style.textContent = css;
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script, null)
     }
 
     /**
