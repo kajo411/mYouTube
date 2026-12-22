@@ -347,7 +347,41 @@ class MainActivity : Activity() {
                 if (style.textContent !== css) style.textContent = css;
               }
 
+              // Click only YouTube's explicit ad-skip control. Never skip arbitrary player buttons.
+              function trySkipAd() {
+                var selectors = [
+                  'button.ytp-ad-skip-button',
+                  'button.ytp-skip-ad-button',
+                  'button.ytp-ad-skip-button-modern',
+                  '.ytp-ad-skip-button-slot button',
+                  'button[aria-label*="Skip ad" i]',
+                  'button[title*="Skip ad" i]'
+                ];
+                var buttons = document.querySelectorAll(selectors.join(','));
+                for (var i = 0; i < buttons.length; i++) {
+                  var button = buttons[i];
+                  var rect = button.getBoundingClientRect();
+                  var style = window.getComputedStyle(button);
+                  var label = ((button.getAttribute('aria-label') || '') + ' ' +
+                    (button.getAttribute('title') || '') + ' ' +
+                    (button.innerText || '')).toLowerCase();
+                  var isSkipAd = /skip\\s+ads?/.test(label) ||
+                    button.matches('button.ytp-ad-skip-button,button.ytp-skip-ad-button,button.ytp-ad-skip-button-modern,.ytp-ad-skip-button-slot button');
+                  if (isSkipAd && rect.width > 0 && rect.height > 0 &&
+                      style.display !== 'none' && style.visibility !== 'hidden' &&
+                      !button.disabled) {
+                    button.click();
+                    return true;
+                  }
+                }
+                return false;
+              }
+
               installStyle();
+              trySkipAd();
+              if (!window.__myoutubeAdSkipTimer) {
+                window.__myoutubeAdSkipTimer = window.setInterval(trySkipAd, 650);
+              }
               if (!window.__myoutubeAdBlockObserver && document.documentElement) {
                 window.__myoutubeAdBlockObserver = new MutationObserver(function() {
                   if (!document.getElementById(styleId)) installStyle();
