@@ -21,6 +21,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -35,7 +36,7 @@ class MainActivity : Activity() {
     private lateinit var offlinePanel: LinearLayout
     private lateinit var brandLabel: TextView
     private val homeUrl = "https://m.youtube.com/"
-    private val toolbarButtons = mutableMapOf<String, Button>()
+    private val toolbarButtons = mutableMapOf<String, ImageButton>()
     private val statusBarHandler = Handler(Looper.getMainLooper())
     private val statusBarCheck = object : Runnable {
         override fun run() {
@@ -66,26 +67,34 @@ class MainActivity : Activity() {
             setBackgroundColor(NativeUi.surfaceContainer(this@MainActivity))
             elevation = 2 * resources.displayMetrics.density
         }
-        fun action(key: String, label: String, callback: () -> Unit) {
-            val button = Button(this).apply {
-                text = label
-                isAllCaps = false
-                NativeUi.styleButton(this)
-                textSize = 12f
-                isSingleLine = true
-                maxLines = 1
-                minHeight = (48 * resources.displayMetrics.density).toInt()
+        fun action(key: String, iconRes: Int, description: String, callback: () -> Unit) {
+            val button = ImageButton(this).apply {
+                setImageResource(iconRes)
+                imageTintList = android.content.res.ColorStateList.valueOf(
+                    NativeUi.onSurface(this@MainActivity)
+                )
+                contentDescription = description
+                scaleType = android.widget.ImageView.ScaleType.CENTER
+                val selectable = android.util.TypedValue()
+                if (theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, selectable, true)) {
+                    setBackgroundResource(selectable.resourceId)
+                } else {
+                    setBackgroundColor(Color.TRANSPARENT)
+                }
+                setPadding(0, 0, 0, 0)
                 setOnClickListener { callback() }
             }
             toolbarButtons[key] = button
             toolbar.addView(button, LinearLayout.LayoutParams(
-                0, (60 * resources.displayMetrics.density).toInt(), 1f
+                0, (56 * resources.displayMetrics.density).toInt(), 1f
             ))
         }
-        action("back", "Kembali") { if (webView.canGoBack()) webView.goBack() }
-        action("reload", "Muat ulang") { loadHomeOrCurrent() }
-        action("home", "Beranda") { loadHome() }
-        action("settings", "Setelan") {
+        action("back", R.drawable.ic_arrow_back, "Kembali") {
+            if (webView.canGoBack()) webView.goBack()
+        }
+        action("reload", R.drawable.ic_refresh, "Muat ulang") { loadHomeOrCurrent() }
+        action("home", R.drawable.ic_home, "Beranda") { loadHome() }
+        action("settings", R.drawable.ic_settings, "Setelan") {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
         brandLabel = TextView(this).apply {
@@ -163,8 +172,8 @@ class MainActivity : Activity() {
             val drawable = BitmapDrawable(resources, scaled).apply {
                 setBounds(0, 0, size, size)
             }
-            button.setCompoundDrawables(null, drawable, null, null)
-            button.compoundDrawablePadding = (2 * density).toInt()
+            button.setImageDrawable(drawable)
+            button.imageTintList = null
         }
     }
 
