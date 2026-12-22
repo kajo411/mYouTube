@@ -1,4 +1,4 @@
-name: Deploy mYouTube Website
+name: Validate mYouTube Website
 
 on:
   push:
@@ -10,28 +10,20 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: github-pages
-  cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  validate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-      - name: Upload website artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: website
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Validate website file
+        run: |
+          test -s website/index.html
+          python3 - <<'PY'
+          from pathlib import Path
+          html = Path("website/index.html").read_text(encoding="utf-8")
+          assert "<html" in html and "</html>" in html
+          assert "<script>" in html and "</script>" in html
+          print("Website source validation passed.")
+          PY
