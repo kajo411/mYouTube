@@ -15,14 +15,35 @@ nav{height:76px;display:flex;align-items:center;justify-content:space-between;bo
 section{padding:40px 0 76px}.sectionhead{margin-bottom:27px}.kicker{color:var(--red);font-size:12px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}.sectionhead h2{font-size:36px;letter-spacing:-.055em;margin:7px 0}.sectionhead p{color:var(--muted);margin:0;max-width:620px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:23px}.ico{width:38px;height:38px;border-radius:11px;background:#ff26381b;color:#ff5b68;display:grid;place-items:center;font-size:18px;margin-bottom:18px}.card h3{margin:0 0 7px;font-size:17px}.card p{margin:0;color:var(--muted);font-size:14px}
 .download{border:1px solid #3a2023;background:linear-gradient(110deg,#1b0d0f,#100d0e 60%,#101010);border-radius:20px;padding:34px;display:flex;align-items:center;justify-content:space-between;gap:20px}.download h2{font-size:29px;letter-spacing:-.05em;margin:0 0 6px}.download p{margin:0;color:#aaa;font-size:14px}.steps{counter-reset:step;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.step{border-top:1px solid var(--line);padding:18px 4px}.step b{display:block;margin-bottom:6px}.step p{margin:0;color:var(--muted);font-size:14px}.faq{display:grid;grid-template-columns:1fr 1fr;gap:14px}.faq article{padding:19px;border:1px solid var(--line);border-radius:14px}.faq h3{font-size:15px;margin:0 0 7px}.faq p{font-size:14px;color:var(--muted);margin:0}
 footer{border-top:1px solid var(--line);padding:27px 0 38px;color:#777;font-size:13px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.footerlinks{display:flex;gap:18px}
+
+.build-tracker{margin:0 0 76px;padding:25px;border:1px solid #302326;border-radius:20px;background:linear-gradient(145deg,#171012,#0d0d0d)}
+.tracker-top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.tracker-title{font-size:25px;font-weight:750;letter-spacing:-.045em;margin:3px 0}
+.live-pill{display:inline-flex;align-items:center;gap:8px;border:1px solid #ff26384a;background:#ff263812;color:#ff8991;border-radius:99px;padding:6px 10px;font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
+.live-pill i{width:7px;height:7px;border-radius:50%;background:#ff2638;box-shadow:0 0 12px #ff2638}
+.tracker-meta{color:#92929a;font-size:12px}
+.run-list{display:grid;gap:9px}
+.run-item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 15px;border:1px solid #292929;border-radius:12px;background:#ffffff04}
+.run-name{font-size:14px;font-weight:650;min-width:0;overflow-wrap:anywhere}
+.run-sub{font-size:12px;color:#888;margin-top:3px}
+.run-status{font-size:11px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;padding:5px 9px;border-radius:99px;background:#252525;color:#bbb}
+.run-status.success{background:#123522;color:#72dfa0}.run-status.failure,.run-status.cancelled{background:#3a171b;color:#ff8790}.run-status.in_progress,.run-status.queued{background:#302710;color:#f4cc72}
+.tracker-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:17px;font-size:13px;color:#bbb}.tracker-actions a{color:#ff7882}
+@media(max-width:760px){.build-tracker{padding:18px;margin-bottom:55px}.run-item{align-items:flex-start}.tracker-title{font-size:22px}}
+
 @media(max-width:760px){.navlinks{gap:13px}.navlinks a:nth-child(2){display:none}.hero{padding:82px 0 65px}.preview{grid-template-columns:1fr;margin-bottom:55px}.cards,.steps{grid-template-columns:1fr}.download{align-items:flex-start;flex-direction:column}.faq{grid-template-columns:1fr}section{padding-bottom:55px}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<nav><a class="brand" href="#"><img src="https://raw.githubusercontent.com/kajo411/mYouTube/main/mYouTube-launcher.png" alt="">mYouTube</a><div class="navlinks"><a href="#features">Features</a><a href="#install">Install</a><a href="#download">Download</a><a href="https://github.com/kajo411/mYouTube">GitHub ↗</a></div></nav>
+<nav><a class="brand" href="#"><img src="https://raw.githubusercontent.com/kajo411/mYouTube/main/mYouTube-launcher.png" alt="">mYouTube</a><div class="navlinks"><a href="#build-tracker">Live Builds</a><a href="#features">Features</a><a href="#install">Install</a><a href="#download">Download</a><a href="https://github.com/kajo411/mYouTube">GitHub ↗</a></div></nav>
 <main>
 <section class="hero"><div class="eyebrow"><i class="dot"></i> Android app · Beta</div><h1>Your videos.<br><span>Your way.</span></h1><p class="lead">A lightweight Android app bringing YouTube Mobile into a clean, full-screen experience. Simple by design, built around the web you already know.</p><div class="actions"><a class="btn primary" href="https://github.com/kajo411/mYouTube/releases/latest">Get the latest APK ↗</a><a class="btn" href="https://github.com/kajo411/mYouTube">Explore source code</a></div><p class="note">Beta software. Features may vary depending on your Android version and YouTube behavior.</p></section>
+<section id="build-tracker" class="build-tracker" aria-live="polite">
+  <div class="tracker-top"><div><div class="kicker">Development status</div><div class="tracker-title">Live Build Tracker</div><div class="tracker-meta" id="tracker-updated">Connecting to GitHub Actions…</div></div><span class="live-pill"><i></i> Live updates</span></div>
+  <div class="run-list" id="run-list"><div class="run-item"><div class="run-name">Loading latest builds…</div></div></div>
+  <div class="tracker-actions"><a href="https://github.com/kajo411/mYouTube/actions" target="_blank" rel="noopener">Open full build history ↗</a><span>Refreshes automatically every 30 seconds</span></div>
+</section>
 <div class="preview"><div><div class="kicker">A focused experience</div><h2>Less interface. More content.</h2><p>mYouTube keeps the app surface minimal and gives the YouTube mobile experience the room it needs. No extra toolbar or visible settings screen.</p></div><div class="screen" role="img" aria-label="Abstract dark preview of mYouTube"><div class="play"></div></div></div>
 <section id="features"><div class="sectionhead"><div class="kicker">What’s inside</div><h2>Made to feel simple.</h2><p>Core capabilities currently documented by the project. Some depend on Android, WebView, and YouTube behavior.</p></div><div class="cards">
 <article class="card"><div class="ico">▣</div><h3>Full-screen experience</h3><p>YouTube Mobile in a clean WebView with a minimal app interface.</p></article>
@@ -37,5 +58,36 @@ footer{border-top:1px solid var(--line);padding:27px 0 38px;color:#777;font-size
 <section><div class="sectionhead"><div class="kicker">Good to know</div><h2>Frequently asked questions.</h2></div><div class="faq"><article><h3>Is mYouTube stable?</h3><p>No. The project is currently marked Beta. Please test each build before relying on it.</p></article><article><h3>Will every ad be blocked?</h3><p>No. Filtering is best-effort. Ads inside video streams or protected YouTube endpoints may still appear.</p></article><article><h3>Does background playback always work?</h3><p>It depends on Android, WebView, and YouTube behavior, so it is not guaranteed.</p></article><article><h3>What Android version is required?</h3><p>The current project documentation lists Android 15 (API 35) or newer.</p></article></div></section>
 </main>
 <footer><span>© <span id="year"></span> mYouTube · Independent Android project.</span><div class="footerlinks"><a href="https://github.com/kajo411/mYouTube">GitHub</a><a href="https://github.com/kajo411/mYouTube/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/kajo411/mYouTube/issues">Support</a></div></footer>
-</div><script>document.getElementById('year').textContent=new Date().getFullYear()</script>
+</div><script>
+document.getElementById('year').textContent=new Date().getFullYear();
+(() => {
+ const api='https://api.github.com/repos/kajo411/mYouTube/actions/runs?per_page=6';
+ const list=document.getElementById('run-list'), updated=document.getElementById('tracker-updated');
+ const nice=s=>({in_progress:'In progress',queued:'Queued',waiting:'Waiting',success:'Success',failure:'Failed',cancelled:'Cancelled',completed:'Completed'}[s]||s||'Unknown');
+ const date=s=>s?new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'Time unavailable';
+ async function refresh(){
+  try{
+   const res=await fetch(api,{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
+   if(!res.ok) throw new Error('GitHub API returned '+res.status);
+   const data=await res.json(), runs=data.workflow_runs||[];
+   if(!runs.length) throw new Error('No workflow runs found');
+   list.replaceChildren();
+   runs.forEach(run=>{
+    const row=document.createElement('a'); row.className='run-item'; row.href=run.html_url; row.target='_blank'; row.rel='noopener';
+    const left=document.createElement('div');
+    const name=document.createElement('div'); name.className='run-name'; name.textContent='#'+run.run_number+' · '+(run.display_title||run.name);
+    const sub=document.createElement('div'); sub.className='run-sub'; sub.textContent=(run.head_branch||'branch')+' · '+date(run.updated_at||run.created_at);
+    const status=document.createElement('span'); status.className='run-status '+(run.conclusion||run.status||''); status.textContent=run.status==='completed'?nice(run.conclusion):nice(run.status);
+    left.append(name,sub); row.append(left,status); list.append(row);
+   });
+   const active=runs.find(r=>r.status==='in_progress'||r.status==='queued');
+   updated.textContent=(active?'Build #'+active.run_number+' is '+nice(active.status).toLowerCase()+' · ':'Latest build #'+runs[0].run_number+' · ')+ 'Updated '+new Date().toLocaleTimeString();
+  }catch(e){
+   updated.textContent='Live status temporarily unavailable · '+new Date().toLocaleTimeString();
+   if(!list.children.length){const row=document.createElement('div');row.className='run-item';const msg=document.createElement('div');msg.className='run-name';msg.textContent='Could not load build status. Open GitHub Actions for the latest information.';row.append(msg);list.append(row);}
+  }
+ }
+ refresh(); setInterval(refresh,30000);
+})();
+</script>
 </body></html>
