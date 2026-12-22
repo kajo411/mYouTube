@@ -11,6 +11,9 @@
         android:label="mYouTube"
         android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <receiver
+            android:name=".MediaActionReceiver"
+            android:exported="false" />
         <service
             android:name=".PlaybackKeepAliveService"
             android:exported="false"

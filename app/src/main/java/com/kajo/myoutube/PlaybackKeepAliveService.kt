@@ -6,69 +6,194 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.support.v4.media.MediaMetadataCompat
+import android.support.v4.media.session.MediaSessionCompat
+import android.support.v4.media.session.PlaybackStateCompat
 
 /**
- * Keeps the WebView renderer process eligible to continue active HTML5 media
- * while the app is backgrounded. The actual audio remains owned by YouTube's
- * HTML5 media element inside WebView.
+ * Keeps WebView media alive and publishes its playback state as an Android media session.
  */
 class PlaybackKeepAliveService : Service() {
     companion object {
         const val ACTION_START = "com.kajo.myoutube.playback.START"
         const val ACTION_STOP = "com.kajo.myoutube.playback.STOP"
+        const val ACTION_METADATA = "com.kajo.myoutube.playback.METADATA"
+        const val ACTION_MEDIA_PLAY = "com.kajo.myoutube.playback.MEDIA_PLAY"
+        const val ACTION_MEDIA_PAUSE = "com.kajo.myoutube.playback.MEDIA_PAUSE"
+        const val EXTRA_TITLE = "title"
+        const val EXTRA_ARTIST = "artist"
+        const val EXTRA_DURATION = "duration"
         private const val CHANNEL_ID = "myoutube_playback"
         private const val NOTIFICATION_ID = 4102
     }
+
+    private lateinit var mediaSession: MediaSessionCompat
+    private var title = "YouTube"
+    private var artist = "mYouTube"
+    private var durationMs = 0L
+    private var isPlaying = true
 
     override fun onCreate() {
         super.onCreate()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Pemutaran mYouTube",
+                "mYouTube media playback",
                 NotificationManager.IMPORTANCE_LOW
-            ).apply { description = "Menjaga pemutaran video saat aplikasi di latar belakang." }
+            ).apply { description = "Media playback controls for mYouTube." }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
+        mediaSession = MediaSessionCompat(this, "mYouTube").apply {
+            setCallback(object : MediaSessionCompat.Callback() {
+                override fun onPlay() {
+                    isPlaying = true
+                    sendMediaCommand(ACTION_MEDIA_PLAY)
+                    publishPlaybackState()
+                    publishNotification()
+                }
+
+                override fun onPause() {
+                    isPlaying = false
+                    sendMediaCommand(ACTION_MEDIA_PAUSE)
+                    publishPlaybackState()
+                    publishNotification()
+                }
+
+                override fun onStop() {
+                    isPlaying = false
+                    sendMediaCommand(ACTION_MEDIA_PAUSE)
+                    publishPlaybackState()
+                    publishNotification()
+                }
+            })
+            setFlags(
+                MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS or
+                    MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS
+            )
+            isActive = true
+        }
+        publishMetadata()
+        publishPlaybackState()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                if (::mediaSession.isInitialized) {
+                    mediaSession.isActive = false
+                    mediaSession.release()
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
-                else stopForeground(true)
+                else @Suppress("DEPRECATION") stopForeground(true)
                 stopSelf()
                 return START_NOT_STICKY
             }
+            ACTION_METADATA -> {
+                title = intent.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() } ?: title
+                artist = intent.getStringExtra(EXTRA_ARTIST)?.takeIf { it.isNotBlank() } ?: artist
+                durationMs = intent.getLongExtra(EXTRA_DURATION, durationMs).coerceAtLeast(0L)
+                publishMetadata()
+                publishNotification()
+            }
             ACTION_START, null -> {
-                val openApp = PendingIntent.getActivity(
-                    this, 0, Intent(this, MainActivity::class.java),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    Notification.Builder(this, CHANNEL_ID)
-                } else {
-                    Notification.Builder(this)
-                }
-                val notification = builder
-                    .setSmallIcon(android.R.drawable.ic_media_play)
-                    .setContentTitle("mYouTube sedang memutar")
-                    .setContentText("Audio dapat tetap berjalan saat aplikasi diminimalkan.")
-                    .setContentIntent(openApp)
-                    .setOngoing(true)
-                    .setCategory(Notification.CATEGORY_TRANSPORT)
-                    .build()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-                } else {
-                    startForeground(NOTIFICATION_ID, notification)
-                }
+                isPlaying = true
+                publishPlaybackState()
+                publishNotification()
             }
         }
         return START_NOT_STICKY
+    }
+
+    private fun publishMetadata() {
+        if (!::mediaSession.isInitialized) return
+        mediaSession.setMetadata(
+            MediaMetadataCompat.Builder()
+                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, artist)
+                .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, "mYouTube")
+                .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, durationMs)
+                .build()
+        )
+    }
+
+    private fun publishPlaybackState() {
+        if (!::mediaSession.isInitialized) return
+        val actions = PlaybackStateCompat.ACTION_PLAY or
+            PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_PLAY_PAUSE or
+            PlaybackStateCompat.ACTION_STOP
+        mediaSession.setPlaybackState(
+            PlaybackStateCompat.Builder()
+                .setActions(actions)
+                .setState(
+                    if (isPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
+                    PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN,
+                    if (isPlaying) 1f else 0f
+                )
+                .build()
+        )
+    }
+
+    private fun sendMediaCommand(action: String) {
+        sendBroadcast(Intent(action).setPackage(packageName))
+    }
+
+    private fun publishNotification() {
+        if (!::mediaSession.isInitialized) return
+        val openApp = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            Notification.Builder(this)
+        }
+        val notification = builder
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle(title)
+            .setContentText(artist)
+            .setContentIntent(openApp)
+            .setOngoing(isPlaying)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setCategory(Notification.CATEGORY_TRANSPORT)
+            .setStyle(
+                Notification.MediaStyle()
+                    .setMediaSession(mediaSession.sessionToken)
+                    .setShowActionsInCompactView(0)
+            )
+            .addAction(
+                Notification.Action.Builder(
+                    if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+                    if (isPlaying) "Pause" else "Play",
+                    createMediaActionPendingIntent(if (isPlaying) ACTION_MEDIA_PAUSE else ACTION_MEDIA_PLAY)
+                ).build()
+            )
+            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun createMediaActionPendingIntent(action: String): PendingIntent {
+        val intent = Intent(this, MediaActionReceiver::class.java).setAction(action)
+        return PendingIntent.getBroadcast(
+            this,
+            if (action == ACTION_MEDIA_PLAY) 1 else 2,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    override fun onDestroy() {
+        if (::mediaSession.isInitialized) {
+            mediaSession.isActive = false
+            mediaSession.release()
+        }
+        super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

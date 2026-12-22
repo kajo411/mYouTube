@@ -1,6 +1,8 @@
 package com.kajo.myoutube
 
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -35,6 +37,7 @@ import android.content.pm.ServiceInfo
 import android.app.PictureInPictureParams
 import android.os.Build
 import android.util.Rational
+import androidx.core.content.ContextCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.kajo.myoutube.browser.DomainGuard
@@ -44,6 +47,19 @@ import com.kajo.myoutube.adblock.AdBlockEngine
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var offlinePanel: LinearLayout
+    private var mediaCommandReceiverRegistered = false
+    private val mediaCommandReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val script = when (intent?.action) {
+                PlaybackKeepAliveService.ACTION_MEDIA_PLAY ->
+                    "(function(){var v=document.querySelector('video');if(v){var p=v.play();if(p&&p.catch)p.catch(function(){});}})()"
+                PlaybackKeepAliveService.ACTION_MEDIA_PAUSE ->
+                    "(function(){var v=document.querySelector('video');if(v)v.pause();})()"
+                else -> return
+            }
+            if (::webView.isInitialized) webView.evaluateJavascript(script, null)
+        }
+    }
     private val settingsPrefs by lazy { getSharedPreferences("myoutube_settings", MODE_PRIVATE) }
     private val homeUrl = "https://m.youtube.com/"
     private val darkReaderSource by lazy(LazyThreadSafetyMode.NONE) {
@@ -74,6 +90,7 @@ class MainActivity : Activity() {
         AdBlockEngine.loadHaGeZiBlocklist(assets)
         buildUi()
         configureWebView()
+        registerMediaCommandReceiver()
         if (savedInstanceState == null) loadHome() else webView.restoreState(savedInstanceState)
     }
 
@@ -378,12 +395,54 @@ class MainActivity : Activity() {
         webView.evaluateJavascript(script, null)
     }
 
+    private fun registerMediaCommandReceiver() {
+        if (mediaCommandReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(PlaybackKeepAliveService.ACTION_MEDIA_PLAY)
+            addAction(PlaybackKeepAliveService.ACTION_MEDIA_PAUSE)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(mediaCommandReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(mediaCommandReceiver, filter)
+        }
+        mediaCommandReceiverRegistered = true
+    }
+
+    private fun updateMediaSessionMetadata(title: String, artist: String, durationMs: Long) {
+        val intent = Intent(this, PlaybackKeepAliveService::class.java)
+            .setAction(PlaybackKeepAliveService.ACTION_METADATA)
+            .putExtra(PlaybackKeepAliveService.EXTRA_TITLE, title.take(180))
+            .putExtra(PlaybackKeepAliveService.EXTRA_ARTIST, artist.take(120))
+            .putExtra(PlaybackKeepAliveService.EXTRA_DURATION, durationMs.coerceAtLeast(0L))
+        try {
+            startService(intent)
+        } catch (_: Exception) {
+            // Metadata is best-effort; the playback foreground service owns session state.
+        }
+    }
+
     inner class PlaybackBridge {
+        @JavascriptInterface fun onMetadata(title: String?, artist: String?, durationMs: Double) {
+            runOnUiThread {
+                if (!settingsPrefs.getBoolean("background_playback", true)) return@runOnUiThread
+                updateMediaSessionMetadata(
+                    title?.takeIf { it.isNotBlank() } ?: "YouTube",
+                    artist?.takeIf { it.isNotBlank() } ?: "mYouTube",
+                    durationMs.toLong()
+                )
+            }
+        }
         @JavascriptInterface fun onPlay() {
             runOnUiThread {
                 if (!settingsPrefs.getBoolean("background_playback", true)) return@runOnUiThread
                 videoIsPlaying = true
                 startPlaybackKeepAlive()
+                webView.evaluateJavascript(
+                    "(function(){var v=document.querySelector('video');var t=document.querySelector('h1')?.textContent||document.title||'YouTube';var c=document.querySelector('#owner-name a, ytm-slim-owner-renderer a, .ytp-title-link')?.textContent||'YouTube';MyoutubePlayback.onMetadata(t,c,v&&isFinite(v.duration)?v.duration*1000:0);})()",
+                    null
+                )
                 updatePipParamsFromVideo()
             }
         }
@@ -629,6 +688,10 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (mediaCommandReceiverRegistered) {
+            runCatching { unregisterReceiver(mediaCommandReceiver) }
+            mediaCommandReceiverRegistered = false
+        }
         statusBarHandler.removeCallbacks(statusBarCheck)
         webView.stopLoading()
         webView.destroy()
