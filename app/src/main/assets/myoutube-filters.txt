@@ -57,6 +57,5 @@
 ||youtube.com/get_midroll_info
 ||youtube.com/ptracking
 ||youtube.com/pagead/gen_204
-||youtube.com/youtubei/v1/log_event
 ||google.com/pagead/ads
 ||google.com/pagead/lvz
