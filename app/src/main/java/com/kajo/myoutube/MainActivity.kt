@@ -80,7 +80,7 @@ class MainActivity : Activity() {
             clipToPadding = false
         }
 
-        // The YouTube WebView occupies the entire app content area.
+        // Keep YouTube edge-to-edge behind the bottom navigation treatment.
         webView = WebView(this).apply {
             setBackgroundColor(Color.BLACK)
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
@@ -88,6 +88,21 @@ class MainActivity : Activity() {
         root.addView(webView, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+
+        // A subtle black fade rises from the bottom and disappears into the page.
+        val bottomFade = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(0xF5000000.toInt(), 0xD9000000.toInt(), 0x75000000, 0x00000000)
+            )
+            isClickable = false
+            isFocusable = false
+        }
+        root.addView(bottomFade, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            (148 * density).toInt(),
+            Gravity.BOTTOM
         ))
 
         offlinePanel = LinearLayout(this).apply {
@@ -98,13 +113,13 @@ class MainActivity : Activity() {
             visibility = View.GONE
             setBackgroundColor(NativeUi.surfaceContainer(this@MainActivity))
             addView(TextView(this@MainActivity).apply {
-                text = "Koneksi internet tidak tersedia"
+                text = "No internet connection"
                 textSize = 18f
                 gravity = Gravity.CENTER
                 setTextColor(NativeUi.onSurface(this@MainActivity))
             })
             addView(Button(this@MainActivity).apply {
-                text = "Coba lagi"
+                text = "Try again"
                 NativeUi.styleButton(this)
                 setOnClickListener { loadHomeOrCurrent() }
             })
@@ -114,11 +129,12 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
 
-        // Compact floating navigation: no labels, no solid toolbar background.
+        // Restore the original wide, evenly-spaced three-action toolbar.
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding((5 * density).toInt(), 0, (5 * density).toInt(), 0)
+            setPadding((4 * density).toInt(), (2 * density).toInt(),
+                (4 * density).toInt(), (2 * density).toInt())
             setBackgroundColor(Color.TRANSPARENT)
             clipChildren = false
         }
@@ -128,57 +144,58 @@ class MainActivity : Activity() {
                 imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                 contentDescription = description
                 scaleType = android.widget.ImageView.ScaleType.CENTER
-                background = android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(0x30FFFFFF),
-                    android.graphics.drawable.ColorDrawable(Color.TRANSPARENT),
-                    null
-                )
+                val selectable = android.util.TypedValue()
+                if (theme.resolveAttribute(
+                        android.R.attr.selectableItemBackgroundBorderless, selectable, true
+                    )
+                ) setBackgroundResource(selectable.resourceId)
+                else setBackgroundColor(Color.TRANSPARENT)
                 setPadding(0, 0, 0, 0)
                 setOnClickListener { callback() }
             }
             toolbar.addView(button, LinearLayout.LayoutParams(
-                (48 * density).toInt(),
-                (48 * density).toInt()
+                0, (48 * density).toInt(), 1f
             ))
         }
-        action(R.drawable.ic_arrow_back, "Kembali") {
+        action(R.drawable.ic_arrow_back, "Back") {
             if (webView.canGoBack()) webView.goBack()
         }
-        action(R.drawable.ic_refresh, "Muat ulang") { loadHomeOrCurrent() }
-        action(R.drawable.ic_home, "Beranda") { loadHome() }
+        action(R.drawable.ic_refresh, "Reload") { loadHomeOrCurrent() }
+        action(R.drawable.ic_home, "Home") { loadHome() }
 
         val glassToolbar = LiquidGlassView(this).apply {
             material = GlassMaterial.REGULAR
-            cornerRadius = 30f * density
-            blurAmount = 0.20f
-            saturation = 155f
-            aberrationIntensity = 0.8f
-            dispersionStrength = 0.045f
-            bevelWidth = 14f
-            refractionHeight = 10f
+            cornerRadius = 26f * density
+            blurAmount = 0.28f
+            saturation = 180f
+            aberrationIntensity = 0.55f
+            dispersionStrength = 0.025f
+            bevelWidth = 11f
+            refractionHeight = 8f
             enableAdaptiveTint = true
             enableSensorHighlight = true
             enableDynamicBackground = true
-            glassTint = 0x18FFFFFF
+            glassTint = 0x28FFFFFF
             setBackgroundColor(Color.TRANSPARENT)
             clipChildren = false
             clipToPadding = false
             addView(toolbar, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.MATCH_PARENT,
-                Gravity.CENTER
+                FrameLayout.LayoutParams.MATCH_PARENT
             ))
         }
         root.addView(glassToolbar, FrameLayout.LayoutParams(
-            (166 * density).toInt(),
-            (58 * density).toInt(),
-            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            (64 * density).toInt(),
+            Gravity.BOTTOM
         ).apply {
-            bottomMargin = (18 * density).toInt()
+            leftMargin = (12 * density).toInt()
+            rightMargin = (12 * density).toInt()
+            bottomMargin = (8 * density).toInt()
         })
 
         setContentView(root)
-        // Let the floating glass sample the live page behind it.
+        // The glass surface samples the live webpage behind it.
         glassToolbar.backdropSource = root
     }
 
