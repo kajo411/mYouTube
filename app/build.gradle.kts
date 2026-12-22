@@ -1,8 +1,11 @@
+import java.io.File
+import java.util.Properties
+
 plugins {
     id("com.android.application")
 }
 
-val localSigning = java.util.Properties().apply {
+val localSigning = Properties().apply {
     val localFile = rootProject.file("keystore.properties")
     if (localFile.exists()) {
         localFile.inputStream().use { load(it) }
@@ -37,7 +40,7 @@ android {
             !releaseKeyPassword.isNullOrBlank()
         ) {
             create("release") {
-                storeFile = java.io.File(releaseStoreFile)
+                storeFile = File(releaseStoreFile)
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
