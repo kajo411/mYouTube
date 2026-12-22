@@ -20,7 +20,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.Format
+import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -165,14 +165,20 @@ class HdrPlayerActivity : Activity() {
                     if (playbackState == Player.STATE_ENDED) status.text = "Playback finished."
                 }
 
-                override fun onVideoInputFormatChanged(format: Format) {
-                    val hdr = when {
-                        format.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> "Dolby Vision"
-                        format.colorInfo?.colorTransfer == C.COLOR_TRANSFER_ST2084 -> "HDR10 / PQ"
-                        format.colorInfo?.colorTransfer == C.COLOR_TRANSFER_HLG -> "HLG"
-                        else -> "SDR or HDR metadata unavailable"
+                override fun onTracksChanged(tracks: Tracks) {
+                    for (group in tracks.groups) {
+                        if (group.type == C.TRACK_TYPE_VIDEO && group.length > 0) {
+                            val format = group.getTrackFormat(0)
+                            val hdr = when {
+                                format.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> "Dolby Vision"
+                                format.colorInfo?.colorTransfer == C.COLOR_TRANSFER_ST2084 -> "HDR10 / PQ"
+                                format.colorInfo?.colorTransfer == C.COLOR_TRANSFER_HLG -> "HLG"
+                                else -> "SDR or HDR metadata unavailable"
+                            }
+                            status.text = "Video: $hdr · ${format.width}×${format.height} · ${format.codecs.orEmpty()}"
+                            return
+                        }
                     }
-                    status.text = "Video: $hdr · ${format.width}×${format.height} · ${format.codecs.orEmpty()}"
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
