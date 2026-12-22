@@ -42,7 +42,6 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import androidx.webkit.WebViewCompat
 import com.kajo.myoutube.browser.DomainGuard
-import com.kajo.myoutube.browser.WindowGuard
 import com.kajo.myoutube.adblock.AdBlockEngine
 
 class MainActivity : Activity() {
@@ -271,7 +270,8 @@ class MainActivity : Activity() {
         WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, true)
         applyPlaybackAndDarkSettings()
         webView.setOnCreateContextMenuListener { menu, _, _ -> menu.clear() }
-        WindowGuard.disablePopups(webView)
+        // Popup windows stay disabled via WebSettings above. Do not call WindowGuard here:
+        // it replaces WebChromeClient and silently removes the fullscreen callbacks.
         // Keep the WebView's pre-render surface AMOLED black, regardless of system light mode.
         webView.setBackgroundColor(Color.BLACK)
         webView.visibility = View.VISIBLE
