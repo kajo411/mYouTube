@@ -33,9 +33,10 @@ footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-
 <header><div class="brand">mYouTube<span>.</span></div><a href="https://github.com/kajo411/mYouTube">GitHub ↗</a></header>
 <h1>Build status.</h1><p class="sub">Latest changes, fixes and live build activity.</p>
 <section class="download">
- <div><h2 id="apk-title">Latest Beta APK</h2><p id="apk-meta">Finding the latest successful build…</p></div>
+ <div><h2 id="apk-title">Latest Release Candidate APK</h2><p id="apk-meta">Finding the latest successful build…</p></div>
  <a class="btn disabled" id="download-apk" href="#" aria-disabled="true">Preparing APK…</a>
 </section>
+<section class="section"><div class="panel"><div class="change"><b>Before installing this RC</b><p>If you already have an earlier mYouTube test build installed, uninstall it first, then install this APK. Test builds may use different signing certificates, so Android may reject an in-place update.</p></div></div></section>
 <section class="section"><div class="label">Changes & fixes · Latest app update</div>
  <div class="panel">
   <div class="change"><b>Fixed WebView startup initialization</b><p>Renderer priority is now configured through the initialized WebView instance instead of referencing it during its own initialization.</p></div>
@@ -116,7 +117,7 @@ footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-
     const version='1.'+String(Math.max(0,successful.run_number-154)).padStart(2,'0');
     const url='https://github.com/kajo411/mYouTube/releases/download/v'+version+'/mYouTube.apk';
     download.href=url;download.classList.remove('disabled');download.removeAttribute('aria-disabled');download.textContent='Download APK ↓';
-    apkTitle.textContent='mYouTube Beta · Build #'+successful.run_number;
+    apkTitle.textContent='mYouTube Release Candidate · Build #'+successful.run_number;
     apkMeta.textContent='Version '+version+' · Direct APK download · '+time(successful.updated_at);
    }else{
     apkMeta.textContent='No successful main-branch build found yet.';
