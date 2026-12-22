@@ -62,27 +62,27 @@ class SettingsActivity : Activity() {
             setPadding(0, 0, 0, 16)
         })
 
-        content.addView(toggle(
+        content.addView(glassCard(toggle(
             "AdBlock untuk YouTube",
             "Menggunakan filter list AdGuard untuk memblokir request iklan dan pelacak. Iklan yang menyatu dengan aliran video mungkin tetap muncul.",
             "adblock_enabled", true
-        ))
+        )))
         content.addView(toggle(
             "Paksa mode gelap",
             "Terapkan tampilan gelap pada halaman YouTube dan situs yang dibuka.",
             "force_dark", true
-        ))
+        )))
         content.addView(toggle(
             "Background playback",
             "Pertahankan sesi media aktif saat aplikasi diminimalkan. YouTube dan batasan Android tetap dapat memengaruhi pemutaran.",
             "background_playback", true
-        ))
+        )))
         content.addView(toggle(
             "Floating window (PiP)",
             "Izinkan YouTube ditampilkan dalam jendela kecil saat kamu mengaktifkannya.",
             "pip_enabled", true
-        ))
-        content.addView(Button(this).apply {
+        )))
+        content.addView(glassCard(Button(this).apply {
             text = "Mulai floating window"
             NativeUi.styleButton(this)
             setOnClickListener {
@@ -98,7 +98,7 @@ class SettingsActivity : Activity() {
             text = "Kembali ke browser"
             NativeUi.styleButton(this)
             setOnClickListener { finish() }
-        })
+        }))
         NativeUi.styleTree(content)
         scroll.addView(content)
         glass.addView(scroll, FrameLayout.LayoutParams(
@@ -114,6 +114,38 @@ class SettingsActivity : Activity() {
         })
         glass.backdropSource = root
         setContentView(root)
+    }
+
+
+    /** A translucent glass card for each native settings control. */
+    private fun glassCard(content: View): LiquidGlassView {
+        val density = resources.displayMetrics.density
+        return LiquidGlassView(this).apply {
+            material = GlassMaterial.REGULAR
+            cornerRadius = 22f * density
+            blurAmount = 0.16f
+            saturation = 155f
+            aberrationIntensity = 0.7f
+            dispersionStrength = 0.04f
+            bevelWidth = 14f
+            refractionHeight = 10f
+            enableAdaptiveTint = true
+            enableSensorHighlight = true
+            enableDynamicBackground = true
+            glassTint = 0x24FFFFFF
+            setBackgroundColor(Color.TRANSPARENT)
+            val inset = (14 * density).toInt()
+            setPadding(inset, (6 * density).toInt(), inset, (6 * density).toInt())
+            addView(content, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            ))
+            backdropSource = window.decorView.rootView
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (12 * density).toInt() }
+        }
     }
 
     private fun toggle(title: String, description: String, key: String, defaultValue: Boolean): LinearLayout {

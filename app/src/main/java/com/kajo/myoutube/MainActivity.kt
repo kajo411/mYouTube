@@ -309,22 +309,28 @@ class MainActivity : Activity() {
               window.__myoutubeAdBlockInstalled = true;
               var css = [
                 '.video-ads', '.ytp-ad-module', '.ytp-ad-overlay-container',
-                '.ytp-ad-overlay-slot', '#player-ads', 'ytd-display-ad-renderer',
-                'ytd-promoted-sparkles-web-renderer', 'ytd-ad-slot-renderer',
-                'ytd-in-feed-ad-layout-renderer', 'ytm-promoted-sparkles-web-renderer',
-                'ytm-companion-slot'
+                '.ytp-ad-overlay-slot', '.ytp-ad-player-overlay', '.ytp-ad-image-overlay',
+                '.ytp-ad-text-overlay', '.ytp-ad-skip-button-container', '#player-ads',
+                'ytd-display-ad-renderer', 'ytd-promoted-sparkles-web-renderer',
+                'ytd-ad-slot-renderer', 'ytd-in-feed-ad-layout-renderer',
+                'ytd-banner-promo-renderer', 'ytd-mealbar-promo-renderer',
+                'ytd-statement-banner-renderer', 'ytm-promoted-sparkles-web-renderer',
+                'ytm-companion-slot', 'ytm-ad', 'ytm-promoted-video-renderer',
+                'ytm-promoted-sparkles-text-search-renderer'
               ].join(',') + '{display:none!important;visibility:hidden!important;max-height:0!important}';
               function installStyle() {
-                if (document.getElementById('myoutube-adblock-style')) return;
-                var style = document.createElement('style');
-                style.id = 'myoutube-adblock-style';
-                style.textContent = css;
-                (document.head || document.documentElement).appendChild(style);
+                var style = document.getElementById('myoutube-adblock-style');
+                if (!style) {
+                  style = document.createElement('style');
+                  style.id = 'myoutube-adblock-style';
+                  (document.head || document.documentElement).appendChild(style);
+                }
+                if (style.textContent !== css) style.textContent = css;
               }
               installStyle();
-              new MutationObserver(installStyle).observe(document.documentElement, {
-                childList: true, subtree: true
-              });
+              new MutationObserver(function() {
+                if (!document.getElementById('myoutube-adblock-style')) installStyle();
+              }).observe(document.documentElement, { childList: true, subtree: true });
             })();
         """.trimIndent()
         webView.evaluateJavascript(script, null)

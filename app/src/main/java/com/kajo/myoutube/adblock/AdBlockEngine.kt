@@ -21,13 +21,20 @@ object AdBlockEngine {
         " scorecardresearch.com".trim(), " quantserve.com".trim(), " bluekai.com".trim(),
         "krxd.net", "demdex.net", "rlcdn.com", "tapad.com", " agkn.com".trim(),
         " casalemedia.com".trim(), " gumgum.com".trim(), " adroll.com".trim(),
-        "adsymptotic.com", "bidswitch.net", "smartadserver.com"
+        "adsymptotic.com", "bidswitch.net", "smartadserver.com",
+        "ad.gt", "adcolony.com", "applovin.com", "unity3d.com", "unityads.unity3d.com",
+        "inmobi.com", " inmobi.net".trim(), "vungle.com", "liftoff.io", " chartboost.com".trim(),
+        " ironsrc.com".trim(), "supersonic.com", " fyber.com".trim(), "smaato.net",
+        " loopme.com".trim(), " sharethrough.com".trim(), " teads.tv".trim(), "exelator.com",
+        "ads-twitter.com", "ads.linkedin.com", "analytics.yahoo.com", "ads.yahoo.com",
+        "adserver.yahoo.com", "pixel.facebook.com", "an.facebook.com", "connect.facebook.net"
     )
 
     // These paths are ad-specific endpoints on YouTube/Google hosts. Keep the
     // matching narrow; never block general player, manifest, or googlevideo URLs.
     private val blockedPathMarkers = listOf(
-        "/pagead/ads", "/pagead/lvz", "/api/stats/ads"
+        "/pagead/ads", "/pagead/lvz", "/api/stats/ads", "/get_midroll_info",
+        "/ptracking", "/pagead/gen_204"
     )
 
     fun shouldBlock(url: String): Boolean {
