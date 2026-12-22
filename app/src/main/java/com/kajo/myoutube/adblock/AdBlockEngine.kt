@@ -72,7 +72,7 @@ object AdBlockEngine {
     // Narrow first-party ad endpoints only. Do not match player, manifest, or media URLs.
     private val blockedPathMarkers = listOf(
         "/pagead/ads", "/pagead/lvz", "/api/stats/ads", "/get_midroll_info",
-        "/ptracking", "/pagead/gen_204", "/youtubei/v1/log_event"
+        "/ptracking", "/pagead/gen_204"
     )
 
     /**
@@ -94,7 +94,7 @@ object AdBlockEngine {
     private fun parseRule(raw: String): NetworkRule? {
         var line = raw.trim()
         if (line.isEmpty() || line.startsWith("!") || line.startsWith("[") ||
-            line.startsWith("#") || line.contains("$") || line.startsWith("/")
+            line.startsWith("#") || line.indexOf(36.toChar()) >= 0 || line.startsWith("/")
         ) return null
 
         val exception = line.startsWith("@@")
@@ -150,23 +150,26 @@ object AdBlockEngine {
         if (scheme != "http" && scheme != "https") return false
         val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
 
-        // First-party playback and authentication infrastructure always wins.
-        if (isProtectedHost(host)) return false
-
         val path = uri.encodedPath.orEmpty().ifEmpty { "/" }
+        val isYoutubeOrGoogle = host == "youtube.com" || host.endsWith(".youtube.com") ||
+            host == "google.com" || host.endsWith(".google.com")
+        val isFirstPartyAdEndpoint = isYoutubeOrGoogle && blockedPathMarkers.any {
+            path.lowercase().contains(it)
+        }
+
+        // Protect playback, thumbnails, authentication, and other first-party resources.
+        // Only the narrow, explicit ad endpoints above may be blocked on these hosts.
+        if (isProtectedHost(host) && !isFirstPartyAdEndpoint) return false
+
         val rules = networkRules
         if (rules.any { it.exception && it.matches(host, path, url) }) return false
         if (rules.any { !it.exception && it.matches(host, path, url) }) return true
 
-        if (blockedHosts.any { host == it || host.endsWith(".$it") } ||
-            isInHaGeZiList(host)
+        if (!isProtectedHost(host) &&
+            (blockedHosts.any { host == it || host.endsWith(".$it") } || isInHaGeZiList(host))
         ) return true
 
-        val isYoutubeOrGoogle = host == "youtube.com" || host.endsWith(".youtube.com") ||
-            host == "google.com" || host.endsWith(".google.com")
-        return isYoutubeOrGoogle && blockedPathMarkers.any {
-            path.lowercase().contains(it)
-        }
+        return isFirstPartyAdEndpoint
     }
 
     private fun isInHaGeZiList(host: String): Boolean {
