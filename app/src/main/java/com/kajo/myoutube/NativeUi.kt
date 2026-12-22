@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
@@ -59,6 +60,7 @@ object NativeUi {
     fun styleButton(button: Button) {
         button.backgroundTintList = ColorStateList.valueOf(accent(button.context))
         button.setTextColor(onAccent(button.context))
+        button.typeface = Typeface.DEFAULT
         button.isAllCaps = false
         button.minHeight = (48 * button.resources.displayMetrics.density).toInt()
     }
@@ -68,11 +70,15 @@ object NativeUi {
         when (view) {
             is Button -> styleButton(view)
             is EditText -> {
+                view.typeface = Typeface.DEFAULT
                 view.setTextColor(onSurface(context))
                 view.setHintTextColor(secondaryText(context))
                 view.backgroundTintList = ColorStateList.valueOf(accent(context))
             }
-            is TextView -> view.setTextColor(onSurface(context))
+            is TextView -> {
+                view.typeface = Typeface.DEFAULT
+                view.setTextColor(onSurface(context))
+            }
         }
         if (view is ViewGroup) {
             for (index in 0 until view.childCount) styleTree(view.getChildAt(index))
