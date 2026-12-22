@@ -34,7 +34,6 @@ import com.kajo.myoutube.adblock.AdBlockEngine
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var offlinePanel: LinearLayout
-    private lateinit var brandLabel: TextView
     private val homeUrl = "https://m.youtube.com/"
     private val toolbarButtons = mutableMapOf<String, ImageButton>()
     private val statusBarHandler = Handler(Looper.getMainLooper())
@@ -97,22 +96,6 @@ class MainActivity : Activity() {
         action("settings", R.drawable.ic_settings, "Setelan") {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
-        brandLabel = TextView(this).apply {
-            text = getSharedPreferences("personalization", MODE_PRIVATE)
-                .getString("browser_name", "mYouTube") ?: "mYouTube"
-            textSize = 18f
-            setTextColor(NativeUi.onSurface(this@MainActivity))
-            val horizontal = (16 * resources.displayMetrics.density).toInt()
-            val vertical = (10 * resources.displayMetrics.density).toInt()
-            setPadding(horizontal, vertical, horizontal, vertical)
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val brandContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, (7 * resources.displayMetrics.density).toInt())
-        }
-        brandContainer.addView(brandLabel)
-        root.addView(brandContainer)
         webView = WebView(this)
         root.addView(webView, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
@@ -152,8 +135,6 @@ class MainActivity : Activity() {
         super.onResume()
         statusBarHandler.removeCallbacks(statusBarCheck)
         statusBarHandler.post(statusBarCheck)
-        brandLabel.text = getSharedPreferences("personalization", MODE_PRIVATE)
-            .getString("browser_name", "mYouTube") ?: "mYouTube"
         applyCustomToolbarIcons()
         updateStatusBarIconContrast()
     }
@@ -272,42 +253,56 @@ class MainActivity : Activity() {
         if (!::webView.isInitialized || webView.visibility != View.VISIBLE) return
         val script = """
             (function() {
-              function opaqueColor(el) {
-                while (el && el !== document.documentElement) {
-                  var c = getComputedStyle(el).backgroundColor;
-                  var m = c.match(/rgba?\(([^)]+)\)/);
-                  if (m) {
-                    var p = m[1].split(',').map(function(v){ return parseFloat(v); });
-                    var a = p.length > 3 ? p[3] : 1;
-                    if (a > 0.55) return p;
-                  }
+              function parseColor(value) {
+                var m = value && value.match(/rgba?\\(([^)]+)\\)/);
+                if (!m) return null;
+                var p = m[1].split(',').map(function(v){ return parseFloat(v); });
+                if (p.length < 3) return null;
+                return { r:p[0], g:p[1], b:p[2], a:p.length > 3 ? p[3] : 1 };
+              }
+              function findOpaque(el) {
+                while (el) {
+                  var color = parseColor(getComputedStyle(el).backgroundColor);
+                  if (color && color.a > 0.55) return color;
                   el = el.parentElement;
                 }
                 return null;
               }
+              var target = document.elementFromPoint(Math.max(1, window.innerWidth / 2), 8) || document.body;
+              var color = findOpaque(target) || findOpaque(document.body);
               var meta = document.querySelector('meta[name="theme-color"]');
-              var color = meta ? meta.content : '';
-              var rgb = color.match(/^#([0-9a-f]{6})$/i);
-              var values = rgb ? [
-                parseInt(rgb[1].slice(0,2),16),
-                parseInt(rgb[1].slice(2,4),16),
-                parseInt(rgb[1].slice(4,6),16)
-              ] : null;
-              if (!values) {
-                var el = document.elementFromPoint(8, 8) || document.body;
-                var found = opaqueColor(el) || opaqueColor(document.body);
-                values = found ? found.slice(0,3) : [20,20,20];
+              if (!color && meta) {
+                var hex = meta.content.match(/^#([0-9a-f]{6})$/i);
+                if (hex) color = {
+                  r:parseInt(hex[1].slice(0,2),16),
+                  g:parseInt(hex[1].slice(2,4),16),
+                  b:parseInt(hex[1].slice(4,6),16), a:1
+                };
               }
-              var linear = values.map(function(v) {
+              if (!color) color = {r:255,g:255,b:255,a:1};
+              var rgb = [color.r,color.g,color.b].map(function(v) {
+                return Math.max(0, Math.min(255, Math.round(v)));
+              });
+              var linear = rgb.map(function(v) {
                 v = v / 255;
                 return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
               });
               var luminance = 0.2126*linear[0] + 0.7152*linear[1] + 0.0722*linear[2];
-              return luminance > 0.52 ? 'light' : 'dark';
+              return '#' + rgb.map(function(v){return v.toString(16).padStart(2,'0');}).join('') +
+                '|' + (luminance > 0.52 ? 'light' : 'dark');
             })();
         """.trimIndent()
         webView.evaluateJavascript(script) { result ->
-            setStatusBarDarkIcons(result?.trim('"') == "light")
+            val value = result?.trim('"') ?: return@evaluateJavascript
+            val parts = value.split('|')
+            if (parts.size == 2) {
+                try {
+                    window.statusBarColor = Color.parseColor(parts[0])
+                    setStatusBarDarkIcons(parts[1] == "light")
+                } catch (_: IllegalArgumentException) {
+                    // Keep the last valid status-bar appearance if page color parsing fails.
+                }
+            }
         }
     }
 
