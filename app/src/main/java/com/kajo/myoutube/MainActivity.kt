@@ -47,7 +47,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Start with an opaque native surface before the webpage provides its own color.
-        window.statusBarColor = NativeUi.surface(this)
+        window.statusBarColor = Color.BLACK
+        setStatusBarDarkIcons(false)
         buildUi()
         configureWebView()
         if (savedInstanceState == null) loadHome() else webView.restoreState(savedInstanceState)
@@ -56,17 +57,17 @@ class MainActivity : Activity() {
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(NativeUi.surface(this@MainActivity))
-            val inset = (8 * resources.displayMetrics.density).toInt()
-            setPadding(inset, inset, inset, inset)
+            setBackgroundColor(Color.BLACK)
+            val verticalInset = (4 * resources.displayMetrics.density).toInt()
+            setPadding(0, verticalInset, 0, verticalInset)
         }
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            val inset = (4 * resources.displayMetrics.density).toInt()
-            setPadding(inset, inset, inset, inset)
-            setBackgroundColor(NativeUi.surfaceContainer(this@MainActivity))
-            elevation = 2 * resources.displayMetrics.density
+            val verticalInset = (2 * resources.displayMetrics.density).toInt()
+            setPadding(0, verticalInset, 0, verticalInset)
+            setBackgroundColor(Color.BLACK)
+            elevation = 0f
         }
         fun action(key: String, iconRes: Int, description: String, callback: () -> Unit) {
             val button = ImageButton(this).apply {
@@ -87,7 +88,7 @@ class MainActivity : Activity() {
             }
             toolbarButtons[key] = button
             toolbar.addView(button, LinearLayout.LayoutParams(
-                0, (56 * resources.displayMetrics.density).toInt(), 1f
+                0, (48 * resources.displayMetrics.density).toInt(), 1f
             ))
         }
         action("back", R.drawable.ic_arrow_back, "Kembali") {
@@ -248,65 +249,10 @@ class MainActivity : Activity() {
         webView.evaluateJavascript(script, null)
     }
 
-    /**
-     * Chooses only the status-bar icon contrast. The status-bar background is
-     * intentionally left untouched so the existing edge/background treatment remains intact.
-     */
+    /** Keep the system status bar solid black with light icons. */
     private fun updateStatusBarIconContrast() {
-        if (!::webView.isInitialized || webView.visibility != View.VISIBLE) return
-        val script = """
-            (function() {
-              function parseColor(value) {
-                var m = value && value.match(/rgba?\(([^)]+)\)/);
-                if (!m) return null;
-                var p = m[1].split(',').map(function(v){ return parseFloat(v); });
-                if (p.length < 3) return null;
-                return { r:p[0], g:p[1], b:p[2], a:p.length > 3 ? p[3] : 1 };
-              }
-              function findOpaque(el) {
-                while (el) {
-                  var color = parseColor(getComputedStyle(el).backgroundColor);
-                  if (color && color.a > 0.55) return color;
-                  el = el.parentElement;
-                }
-                return null;
-              }
-              var target = document.elementFromPoint(Math.max(1, window.innerWidth / 2), 8) || document.body;
-              var color = findOpaque(target) || findOpaque(document.body);
-              var meta = document.querySelector('meta[name="theme-color"]');
-              if (!color && meta) {
-                var hex = meta.content.match(/^#([0-9a-f]{6})$/i);
-                if (hex) color = {
-                  r:parseInt(hex[1].slice(0,2),16),
-                  g:parseInt(hex[1].slice(2,4),16),
-                  b:parseInt(hex[1].slice(4,6),16), a:1
-                };
-              }
-              if (!color) color = {r:255,g:255,b:255,a:1};
-              var rgb = [color.r,color.g,color.b].map(function(v) {
-                return Math.max(0, Math.min(255, Math.round(v)));
-              });
-              var linear = rgb.map(function(v) {
-                v = v / 255;
-                return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-              });
-              var luminance = 0.2126*linear[0] + 0.7152*linear[1] + 0.0722*linear[2];
-              return '#' + rgb.map(function(v){return v.toString(16).padStart(2,'0');}).join('') +
-                '|' + (luminance > 0.52 ? 'light' : 'dark');
-            })();
-        """.trimIndent()
-        webView.evaluateJavascript(script) { result ->
-            val value = result?.trim('"') ?: return@evaluateJavascript
-            val parts = value.split('|')
-            if (parts.size == 2) {
-                try {
-                    window.statusBarColor = Color.parseColor(parts[0])
-                    setStatusBarDarkIcons(parts[1] == "light")
-                } catch (_: IllegalArgumentException) {
-                    // Keep the last valid status-bar appearance if page color parsing fails.
-                }
-            }
-        }
+        window.statusBarColor = Color.BLACK
+        setStatusBarDarkIcons(false)
     }
 
     private fun setStatusBarDarkIcons(useDarkIcons: Boolean) {
