@@ -2,6 +2,22 @@ plugins {
     id("com.android.application")
 }
 
+val localSigning = java.util.Properties().apply {
+    val localFile = rootProject.file("keystore.properties")
+    if (localFile.exists()) {
+        localFile.inputStream().use { load(it) }
+    }
+}
+
+val releaseStoreFile = System.getenv("SIGNING_KEYSTORE_FILE")
+    ?: localSigning.getProperty("storeFile")
+val releaseStorePassword = System.getenv("SIGNING_STORE_PASSWORD")
+    ?: localSigning.getProperty("storePassword")
+val releaseKeyAlias = System.getenv("SIGNING_KEY_ALIAS")
+    ?: localSigning.getProperty("keyAlias")
+val releaseKeyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+    ?: localSigning.getProperty("keyPassword")
+
 android {
     namespace = "com.kajo.myoutube"
     compileSdk = 35
@@ -15,18 +31,13 @@ android {
     }
 
     signingConfigs {
-        val releaseStoreFile = System.getenv("SIGNING_KEYSTORE_FILE")
-        val releaseStorePassword = System.getenv("SIGNING_STORE_PASSWORD")
-        val releaseKeyAlias = System.getenv("SIGNING_KEY_ALIAS")
-        val releaseKeyPassword = System.getenv("SIGNING_KEY_PASSWORD")
-
         if (!releaseStoreFile.isNullOrBlank() &&
             !releaseStorePassword.isNullOrBlank() &&
             !releaseKeyAlias.isNullOrBlank() &&
             !releaseKeyPassword.isNullOrBlank()
         ) {
             create("release") {
-                storeFile = file(releaseStoreFile)
+                storeFile = java.io.File(releaseStoreFile)
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
