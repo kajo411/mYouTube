@@ -6,12 +6,22 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release_build:
+        description: "Publish an existing successful build as a versioned Beta release"
+        required: true
+        type: choice
+        options:
+          - "154"
+          - "155"
+        default: "154"
 
 permissions:
   contents: write
 
 jobs:
   build-beta:
+    if: ${{ github.event_name != 'workflow_dispatch' }}
     name: Build, lint, and dependency audit
     runs-on: ubuntu-latest
     steps:
@@ -71,17 +81,22 @@ jobs:
           path: audit/debug-runtime-dependencies.txt
           if-no-files-found: error
           retention-days: 7
+      - name: Calculate semantic Beta version
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        id: version
+        shell: bash
+        run: echo "version=1.$(printf '%02d' "$((GITHUB_RUN_NUMBER - 154))")" >> "$GITHUB_OUTPUT"
       - name: Publish GitHub Beta Release
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: mYouTube Build #${{ github.run_number }}
+          tag_name: v${{ steps.version.outputs.version }}
+          name: mYouTube v${{ steps.version.outputs.version }} (Build #${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           prerelease: true
           generate_release_notes: true
           body: |
-            ## mYouTube Beta — Build #${{ github.run_number }}
+            ## mYouTube Beta v${{ steps.version.outputs.version }} — Build #${{ github.run_number }}
 
             - [x] Android APK build completed
             - [x] Android Lint completed
@@ -112,3 +127,63 @@ jobs:
             --form "chat_id=${TELEGRAM_CHAT_ID}" \
             --form "document=@${APK_PATH};type=application/vnd.android.package-archive" \
             --form-string "caption=mYouTube Beta APK | Branch: ${BRANCH_NAME} | Build: ${RUN_URL}"
+
+  publish-existing-beta:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    name: Publish existing successful build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Select archived build artifact
+        id: target
+        shell: bash
+        env:
+          RELEASE_BUILD: ${{ inputs.release_build }}
+        run: |
+          case "$RELEASE_BUILD" in
+            154)
+              echo "run_id=50995959496" >> "$GITHUB_OUTPUT"
+              echo "version=1.00" >> "$GITHUB_OUTPUT"
+              echo "commit=e39c7700ff2ddcf282afeb32a6ab9ca6cb7863c3" >> "$GITHUB_OUTPUT"
+              ;;
+            155)
+              echo "run_id=50996246786" >> "$GITHUB_OUTPUT"
+              echo "version=1.01" >> "$GITHUB_OUTPUT"
+              echo "commit=3786fc37d4e729f893f25f8560f0dd3e9373093a" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "Unsupported build number: $RELEASE_BUILD"
+              exit 1
+              ;;
+          esac
+      - name: Download original APK artifact
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          run_id: ${{ steps.target.outputs.run_id }}
+          name: mYouTube-beta-debug
+          path: release-files
+      - name: Prepare release APK
+        shell: bash
+        run: |
+          APK_PATH="$(find release-files -type f -name 'mYouTube.apk' -print -quit)"
+          test -n "$APK_PATH"
+          mkdir -p release-apk
+          cp "$APK_PATH" "release-apk/mYouTube-v${{ steps.target.outputs.version }}.apk"
+      - name: Publish versioned GitHub Beta Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.target.outputs.version }}
+          name: mYouTube v${{ steps.target.outputs.version }} (Build #${{ inputs.release_build }})
+          target_commitish: ${{ steps.target.outputs.commit }}
+          prerelease: true
+          generate_release_notes: true
+          body: |
+            ## mYouTube Beta v${{ steps.target.outputs.version }} — Build #${{ inputs.release_build }}
+
+            - [x] Original Android APK artifact retrieved from the successful CI build
+            - [x] Android CI build and lint completed
+            - [ ] Real-device testing — pending user verification
+
+            This is a Beta release. Please install and test before considering it stable.
+          files: release-apk/mYouTube-v${{ steps.target.outputs.version }}.apk
+          fail_on_unmatched_files: true
