@@ -1,0 +1,48 @@
+# mYouTube — Latest Changes & Build Log
+
+This file is the durable project change record. Keep existing entries; append new entries instead of replacing history.
+
+## Logging rules
+
+- Before or alongside every code change, record the reason and intended change.
+- For every Android CI build, record the build number, commit, concise changes, CI result, and APK/release link when available.
+- Distinguish **CI build result** from **real-device testing**. Never mark device testing as passed unless the user reports it.
+- Record failed, reverted, and superseded changes too, so the project history stays understandable.
+- Keep public release notes short and use only **Changes** and **Fixes**.
+- Commits that change only this file are excluded from Android CI, so maintaining the log does not create meaningless APK releases.
+
+## 2026-12-23 — Startup splash cleanup
+
+### Build #249
+- **Commit:** [7362874261ace65e4c0727c23657682d4a992faf](https://github.com/kajo411/mYouTube/commit/7362874261ace65e4c0727c23657682d4a992faf)
+- **Change:** Keep the WebView hidden on startup and page navigation until the first styled visual frame is ready, then reveal it. This is intended to prevent a white/un-styled flash during startup.
+- **CI:** Success.
+- **Device test:** Pending user feedback.
+- **Run:** [Android CI #249](https://github.com/kajo411/mYouTube/actions/runs/51117838550)
+
+### Build #248
+- **Commit:** [b7b646c19d34a0832646ee539b829adec2d9af73](https://github.com/kajo411/mYouTube/commit/b7b646c19d34a0832646ee539b829adec2d9af73)
+- **Change:** Set the Android 12+ system launch frame to plain black and make the animated splash icon transparent.
+- **CI:** Success.
+- **Device test:** Pending user feedback.
+- **Run:** [Android CI #248](https://github.com/kajo411/mYouTube/actions/runs/51117734864)
+
+### Build #247
+- **Commit:** [0c241bdb1bb3750a635969c6c27da685d1290237](https://github.com/kajo411/mYouTube/commit/0c241bdb1bb3750a635969c6c27da685d1290237)
+- **Change:** Remove the custom startup splash overlay, its timer, gradient, and app-name text. Render a black launch surface immediately instead.
+- **CI:** Success.
+- **Device test:** Pending user feedback.
+- **Run:** [Android CI #247](https://github.com/kajo411/mYouTube/actions/runs/51117707170)
+
+## Related history
+
+- **Splash introduced:** Commit [a19493edcc8879111123ba205adc9bc3a3ebf01c](https://github.com/kajo411/mYouTube/commit/a19493edcc8879111123ba205adc9bc3a3ebf01c), dated 2026-12-22 23:11 WITA. Added a blurred fullscreen startup splash with the visible “mYouTube” title.
+- **Splash removed:** Build #247, dated 2026-12-23 around 01:03 WITA. The custom splash and its “mYouTube” text were removed from the app source.
+- **Current startup approach:** Plain black Android launch frame, with the WebView revealed after its first styled visual state is ready.
+
+## Log maintenance
+
+- Latest recorded Android build: **#249**
+- Latest recorded app commit: `7362874261ace65e4c0727c23657682d4a992faf`
+- Real-device verification: **Not yet reported by user**
+- Add the next entry whenever a new app-code build is created. Do not delete or rewrite previous build entries.
