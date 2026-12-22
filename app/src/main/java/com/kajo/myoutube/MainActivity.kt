@@ -322,11 +322,11 @@ class MainActivity : Activity() {
         val script = """
             (function() {
               var styleId = 'myoutube-adblock-style';
+              // Do not hide player-level ad containers: YouTube may place its Skip button inside them.
+              // Hide only standalone ad placements and non-interactive visual overlays.
               var css = [
-                '.video-ads', '.ytp-ad-module', '.ytp-ad-overlay-container',
-                '.ytp-ad-overlay-slot', '.ytp-ad-player-overlay', '.ytp-ad-image-overlay',
-                '.ytp-ad-text-overlay', '.ytp-ad-preview-container',
-                '.ytp-ad-message-container', '.ytp-ad-action-interstitial',
+                '.ytp-ad-image-overlay', '.ytp-ad-text-overlay',
+                '.ytp-ad-preview-container', '.ytp-ad-message-container',
                 '.ytp-ad-player-overlay-instream-info', '#player-ads', '#masthead-ad',
                 'ytd-display-ad-renderer', 'ytd-promoted-sparkles-web-renderer',
                 'ytd-promoted-video-renderer', 'ytd-ad-slot-renderer',
@@ -358,7 +358,9 @@ class MainActivity : Activity() {
                   'button.ytp-ad-skip-button-modern',
                   '.ytp-ad-skip-button-slot button',
                   'button[aria-label*="Skip ad" i]',
-                  'button[title*="Skip ad" i]'
+                  'button[title*="Skip ad" i]',
+                  'button[aria-label*="Lewati" i]',
+                  'button[title*="Lewati" i]'
                 ];
                 var buttons = document.querySelectorAll(selectors.join(','));
                 for (var i = 0; i < buttons.length; i++) {
@@ -368,7 +370,7 @@ class MainActivity : Activity() {
                   var label = ((button.getAttribute('aria-label') || '') + ' ' +
                     (button.getAttribute('title') || '') + ' ' +
                     (button.innerText || '')).toLowerCase();
-                  var isSkipAd = /skip\s+ads?/.test(label) ||
+                  var isSkipAd = /skip\s+ads?|lewati\s+iklan/.test(label) ||
                     button.matches('button.ytp-ad-skip-button,button.ytp-skip-ad-button,button.ytp-ad-skip-button-modern,.ytp-ad-skip-button-slot button');
                   if (isSkipAd && rect.width > 0 && rect.height > 0 &&
                       style.display !== 'none' && style.visibility !== 'hidden' &&
@@ -383,11 +385,12 @@ class MainActivity : Activity() {
               installStyle();
               trySkipAd();
               if (!window.__myoutubeAdSkipTimer) {
-                window.__myoutubeAdSkipTimer = window.setInterval(trySkipAd, 650);
+                window.__myoutubeAdSkipTimer = window.setInterval(trySkipAd, 250);
               }
               if (!window.__myoutubeAdBlockObserver && document.documentElement) {
                 window.__myoutubeAdBlockObserver = new MutationObserver(function() {
                   if (!document.getElementById(styleId)) installStyle();
+                  trySkipAd();
                 });
                 window.__myoutubeAdBlockObserver.observe(document.documentElement, {
                   childList: true,
