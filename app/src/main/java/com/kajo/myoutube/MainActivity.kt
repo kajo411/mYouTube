@@ -82,8 +82,12 @@ class MainActivity : Activity() {
             .putBoolean("background_playback", true)
             .putBoolean("pip_enabled", true)
             .apply()
-        // Start with an opaque native surface before the webpage provides its own color.
+        // Keep the launch window and both system bars black before WebView draws its first frame.
+        window.setBackgroundDrawableResource(android.R.color.black)
         window.statusBarColor = Color.BLACK
+        window.navigationBarColor = Color.BLACK
+        window.decorView.systemUiVisibility =
+            window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
         setStatusBarDarkIcons(false)
         // Parse the large optional host list off the UI thread so the first frame is not blocked.
         Thread({
