@@ -1,0 +1,200 @@
+package com.kajo.myoutube
+
+import android.content.Intent
+import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.webkit.WebViewCompat
+import com.kajo.myoutube.browser.DomainGuard
+import com.kajo.myoutube.browser.WindowGuard
+import com.kajo.myoutube.adblock.AdBlockEngine
+
+class MainActivity : AppCompatActivity() {
+    private lateinit var webView: WebView
+    private lateinit var offlinePanel: LinearLayout
+    private val homeUrl = "https://m.youtube.com/"
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        buildUi()
+        configureWebView()
+        if (savedInstanceState == null) loadHome() else webView.restoreState(savedInstanceState)
+    }
+
+    private fun buildUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+        }
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.rgb(24, 24, 24))
+        }
+        fun action(label: String, callback: () -> Unit) {
+            toolbar.addView(Button(this).apply {
+                text = label
+                isAllCaps = false
+                setOnClickListener { callback() }
+            }, LinearLayout.LayoutParams(0, 48, 1f))
+        }
+        action("Kembali") { if (webView.canGoBack()) webView.goBack() }
+        action("Muat ulang") { loadHomeOrCurrent() }
+        action("Beranda") { loadHome() }
+        root.addView(toolbar)
+
+        webView = WebView(this)
+        root.addView(webView, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+
+        offlinePanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(24, 24, 24, 24)
+            visibility = View.GONE
+            setBackgroundColor(Color.rgb(20, 20, 20))
+            addView(TextView(this@MainActivity).apply {
+                text = "Koneksi internet tidak tersedia"
+                textSize = 18f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+            })
+            addView(Button(this@MainActivity).apply {
+                text = "Coba lagi"
+                setOnClickListener { loadHomeOrCurrent() }
+            })
+        }
+        root.addView(offlinePanel, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        setContentView(root)
+    }
+
+    private fun configureWebView() {
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+        webView.settings.javaScriptEnabled = true
+        webView.settings.domStorageEnabled = true
+        webView.settings.loadsImagesAutomatically = true
+        webView.settings.setSupportMultipleWindows(false)
+        webView.settings.javaScriptCanOpenWindowsAutomatically = false
+        webView.settings.allowFileAccess = false
+        webView.settings.allowContentAccess = false
+        webView.webChromeClient = WebChromeClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val uri = request.url
+                val host = uri.host ?: return true
+                if (DomainGuard.isGoogleSignIn(host)) {
+                    openExternalSignIn(uri)
+                    return true
+                }
+                return !DomainGuard.isAllowed(host) || uri.scheme != "https"
+            }
+
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                offlinePanel.visibility = View.GONE
+                webView.visibility = View.VISIBLE
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError
+            ) {
+                if (request.isForMainFrame && !hasInternet()) showOffline()
+            }
+        }
+        webView.setDownloadListener { _, _, _, _, _ ->
+            Toast.makeText(this, "Unduhan dinonaktifkan di mode kiosk.", Toast.LENGTH_SHORT).show()
+        }
+        WebViewCompat.setSafeBrowsingEnabled(webView, true)
+        webView.setOnCreateContextMenuListener { menu, _, _ -> menu.clear() }
+        WindowGuard.disablePopups(webView)
+        webView.setBackgroundColor(Color.BLACK)
+        webView.visibility = View.VISIBLE
+        webView.setWebContentsDebuggingEnabled(false)
+        webView.setInitialScale(0)
+        webView.settings.userAgentString = webView.settings.userAgentString
+    }
+
+    private fun openExternalSignIn(uri: Uri) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+            Toast.makeText(
+                this,
+                "Login dibuka di browser. Kembali ke mYouTube setelah selesai; sesi mungkin tidak otomatis tersinkron.",
+                Toast.LENGTH_LONG
+            ).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Browser untuk login tidak ditemukan.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun loadHome() = loadUrl(homeUrl)
+
+    private fun loadHomeOrCurrent() {
+        if (!hasInternet()) {
+            showOffline()
+            return
+        }
+        val current = webView.url
+        if (current != null && DomainGuard.isAllowed(Uri.parse(current).host.orEmpty())) {
+            webView.reload()
+        } else loadHome()
+    }
+
+    private fun loadUrl(url: String) {
+        if (!hasInternet()) {
+            showOffline()
+            return
+        }
+        webView.loadUrl(url)
+    }
+
+    private fun showOffline() {
+        webView.visibility = View.GONE
+        offlinePanel.visibility = View.VISIBLE
+    }
+
+    private fun hasInternet(): Boolean {
+        val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        webView.saveState(outState)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onBackPressed() {
+        if (offlinePanel.visibility == View.VISIBLE) {
+            offlinePanel.visibility = View.GONE
+            webView.visibility = View.VISIBLE
+        } else if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
+    }
+
+    override fun onDestroy() {
+        webView.stopLoading()
+        webView.destroy()
+        super.onDestroy()
+    }
+}
