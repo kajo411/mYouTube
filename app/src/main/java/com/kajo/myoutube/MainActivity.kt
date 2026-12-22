@@ -62,7 +62,6 @@ class MainActivity : Activity() {
         buildUi()
         initializeGecko()
         registerMediaCommandReceiver()
-        restoreLastPage()
     }
 
     private fun buildUi() {
@@ -192,6 +191,21 @@ class MainActivity : Activity() {
         geckoView.setSession(session)
         session.setActive(true)
         session.setFocused(true)
+
+        // Install the built-in extension before the first navigation so content
+        // styling and request filtering are active from the initial document.
+        runtime.webExtensionController.ensureBuiltIn(
+            "resource://android/assets/web_extensions/myoutube/",
+            "myoutube-core@kajo.app"
+        ).accept(
+            { _ ->
+                if (!isFinishing && !isDestroyed) restoreLastPage()
+            },
+            { error ->
+                android.util.Log.e("mYouTube", "Gecko core extension installation failed", error)
+                if (!isFinishing && !isDestroyed) restoreLastPage()
+            }
+        )
     }
 
     private fun registerMediaCommandReceiver() {
