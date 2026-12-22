@@ -425,14 +425,14 @@ class MainActivity : Activity() {
               var applying = false;
 
               function textOf(el) {
-                return ((el && (el.innerText || el.textContent)) || '').replace(/\\s+/g, ' ').trim();
+                return ((el && (el.innerText || el.textContent)) || '').replace(/\s+/g, ' ').trim();
               }
 
               function qualityValue(text) {
                 var value = textOf({ innerText: text });
                 var match = value.match(/(?:4320|2160|1440|1080|720|480|360|240|144)p/i);
                 if (match) return match[0].toLowerCase();
-                if (/\\bauto(?:matic)?\\b/i.test(value)) return 'auto';
+                if (/\bauto(?:matic)?\b/i.test(value)) return 'auto';
                 return '';
               }
 
@@ -458,7 +458,7 @@ class MainActivity : Activity() {
                 var nodes = document.querySelectorAll('.ytp-menuitem, ytm-menu-service-item-renderer, tp-yt-paper-item, [role="menuitem"]');
                 for (var i = 0; i < nodes.length; i++) {
                   var label = textOf(nodes[i]);
-                  if (visible(nodes[i]) && /^(quality|kualitas)(\\s|$)/i.test(label)) return nodes[i];
+                  if (visible(nodes[i]) && /^(quality|kualitas)(\s|$)/i.test(label)) return nodes[i];
                 }
                 return null;
               }
