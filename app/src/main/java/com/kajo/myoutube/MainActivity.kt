@@ -45,6 +45,11 @@ import com.kajo.myoutube.adblock.AdBlockEngine
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var offlinePanel: LinearLayout
+    private lateinit var rootContainer: FrameLayout
+    private var customVideoView: View? = null
+    private var customVideoViewCallback: WebChromeClient.CustomViewCallback? = null
+    private var previousSystemUiVisibility = 0
+    private var previousRequestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private var mediaCommandReceiverRegistered = false
     private val mediaCommandReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -115,6 +120,7 @@ class MainActivity : Activity() {
             clipChildren = false
             clipToPadding = false
         }
+        rootContainer = root
 
         // Keep YouTube edge-to-edge behind the bottom navigation treatment.
         webView = WebView(this).apply {
@@ -198,7 +204,38 @@ class MainActivity : Activity() {
         webView.settings.javaScriptCanOpenWindowsAutomatically = false
         webView.settings.allowFileAccess = false
         webView.settings.allowContentAccess = false
-        webView.webChromeClient = WebChromeClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                if (customVideoView != null) {
+                    callback.onCustomViewHidden()
+                    return
+                }
+                customVideoView = view
+                customVideoViewCallback = callback
+                previousSystemUiVisibility = window.decorView.systemUiVisibility
+                previousRequestedOrientation = requestedOrientation
+                webView.visibility = View.GONE
+                rootContainer.addView(
+                    view,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                )
+                window.decorView.systemUiVisibility =
+                    (View.SYSTEM_UI_FLAG_FULLSCREEN
+                        or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+                requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
+
+            override fun onHideCustomView() {
+                exitCustomVideoView()
+            }
+        }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
                 // Only filter network subresources. Never block a page navigation,
@@ -624,8 +661,35 @@ class MainActivity : Activity() {
      */
     private fun applyDarkReaderToPage(url: String) {
         if (!settingsPrefs.getBoolean("force_dark", true)) return
-        val host = Uri.parse(url).host.orEmpty().lowercase()
+        val pageUri = Uri.parse(url)
+        val host = pageUri.host.orEmpty().lowercase()
         if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
+
+        // Leave YouTube's video player styling native. Dark Reader can interfere with
+        // player popup geometry and WebGL-based Ambient Mode rendering.
+        if (pageUri.path == "/watch") {
+            val playerThemeScript = """
+                (function(){
+                  try {
+                    if (window.DarkReader && typeof window.DarkReader.disable === 'function') {
+                      window.DarkReader.disable();
+                    }
+                    window.__myoutubeDarkReaderEnabled = false;
+                    var id = 'myoutube-player-native-dark';
+                    var css = 'html,body,ytd-app,ytd-watch-flexy,ytm-app{background:#000!important;color-scheme:dark!important;}';
+                    var style = document.getElementById(id);
+                    if (!style) {
+                      style = document.createElement('style');
+                      style.id = id;
+                      (document.head || document.documentElement).appendChild(style);
+                    }
+                    style.textContent = css;
+                  } catch (e) { console.warn('mYouTube player theme fallback', e); }
+                })();
+            """.trimIndent()
+            webView.evaluateJavascript(playerThemeScript, null)
+            return
+        }
 
         try {
             val script = """
@@ -754,8 +818,22 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
     }
 
+    private fun exitCustomVideoView() {
+        val view = customVideoView ?: return
+        rootContainer.removeView(view)
+        customVideoView = null
+        webView.visibility = View.VISIBLE
+        window.decorView.systemUiVisibility = previousSystemUiVisibility
+        requestedOrientation = previousRequestedOrientation
+        customVideoViewCallback?.onCustomViewHidden()
+        customVideoViewCallback = null
+        updateStatusBarIconContrast()
+    }
+
     override fun onBackPressed() {
-        if (offlinePanel.visibility == View.VISIBLE) {
+        if (customVideoView != null) {
+            exitCustomVideoView()
+        } else if (offlinePanel.visibility == View.VISIBLE) {
             offlinePanel.visibility = View.GONE
             webView.visibility = View.VISIBLE
         } else if (webView.canGoBack()) {
