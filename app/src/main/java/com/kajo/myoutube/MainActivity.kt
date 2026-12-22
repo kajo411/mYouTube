@@ -365,7 +365,7 @@ class MainActivity : Activity() {
                   var label = ((button.getAttribute('aria-label') || '') + ' ' +
                     (button.getAttribute('title') || '') + ' ' +
                     (button.innerText || '')).toLowerCase();
-                  var isSkipAd = /skip\\s+ads?/.test(label) ||
+                  var isSkipAd = /skip\s+ads?/.test(label) ||
                     button.matches('button.ytp-ad-skip-button,button.ytp-skip-ad-button,button.ytp-ad-skip-button-modern,.ytp-ad-skip-button-slot button');
                   if (isSkipAd && rect.width > 0 && rect.height > 0 &&
                       style.display !== 'none' && style.visibility !== 'hidden' &&
