@@ -30,7 +30,7 @@ android {
         minSdk = 35
         targetSdk = 34
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
-        versionName = System.getenv("VERSION_NAME") ?: "NT-0.1.0-beta.1"
+        versionName = System.getenv("VERSION_NAME") ?: "0.1.0-beta.1"
     }
 
     signingConfigs {
