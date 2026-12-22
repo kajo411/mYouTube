@@ -30,7 +30,7 @@ footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-
 </style>
 </head>
 <body><main>
-<header><div class="brand">mYouTube<span>.</span></div><a href="https://github.com/kajo411/mYouTube">GitHub ↗</a></header>
+<header><div class="brand">mYouTube<span>.</span></div><a href="https://github.com/kajo411/mYouTube-downloads">GitHub ↗</a></header>
 <h1>YouTube based on web.</h1><p class="sub">With smart adblocking and less than 10MB size.</p>
 <section class="download">
  <div><h2 id="apk-title">Latest mYouTube APK</h2><p id="apk-meta">Finding the latest build…</p>
@@ -43,43 +43,48 @@ footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-
  <div class="panel" id="activity"><div class="activity"><div><strong>Connecting to GitHub Actions…</strong><small>Loading latest workflow runs</small></div><span class="status">Loading</span></div></div>
 </section>
 
-<footer><span id="updated">Live refresh every 30 seconds</span><a class="small-link" href="https://github.com/kajo411/mYouTube/actions">All build activity ↗</a><a class="small-link" href="https://github.com/kajo411/mYouTube/blob/main/CHANGELOG.md">Full changelog ↗</a></footer>
+<footer><span id="updated">Live refresh every 30 seconds</span><a class="small-link" href="https://github.com/kajo411/mYouTube-downloads/releases">All releases ↗</a><a class="small-link" href="https://github.com/kajo411/mYouTube-downloads">Download repository ↗</a></footer>
 </main>
 <script>
 (() => {
- const base='https://api.github.com/repos/kajo411/mYouTube';
+ const api='https://api.github.com/repos/kajo411/mYouTube-downloads';
+ const statusUrl='https://raw.githubusercontent.com/kajo411/mYouTube-downloads/main/build-status.json';
  const activity=document.getElementById('activity'),download=document.getElementById('download-apk');
  const apkTitle=document.getElementById('apk-title'),apkMeta=document.getElementById('apk-meta'),updated=document.getElementById('updated');
- const label=s=>({success:'Success',failure:'Failed',cancelled:'Cancelled',in_progress:'In progress',queued:'Queued',waiting:'Waiting',completed:'Completed'}[s]||s||'Unknown');
+ const label=s=>({success:'Completed',failure:'Failed',cancelled:'Cancelled',in_progress:'In progress',queued:'Queued'}[s]||s||'Unknown');
  const time=s=>s?new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'Time unavailable';
+ const releaseSection=(body,name)=>{const m=(body||'').match(new RegExp('## '+name+'\\s*([\\s\\S]*?)(?=\\n## |$)','i'));return m?m[1].replace(/^\\s*[-*]\\s*/gm,'').trim():'No details provided.'};
  async function refresh(){
   try{
-   const response=await fetch(base+'/actions/runs?per_page=20',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
-   if(!response.ok)throw new Error('GitHub API '+response.status);
-   const data=await response.json(),runs=data.workflow_runs||[];
+   const [releaseResponse,statusResponse]=await Promise.all([
+    fetch(api+'/releases?per_page=1',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}}),
+    fetch(statusUrl+'?t='+Date.now(),{cache:'no-store'})
+   ]);
+   if(!releaseResponse.ok)throw new Error('Release API '+releaseResponse.status);
+   const releases=await releaseResponse.json(),release=releases[0];
+   if(release){
+    const apk=(release.assets||[]).find(asset=>asset.name==='mYouTube.apk');
+    if(apk){download.href=apk.browser_download_url;download.classList.remove('disabled');download.removeAttribute('aria-disabled');download.textContent='Download APK ↓';}
+    apkTitle.textContent=release.name||('mYouTube '+release.tag_name);
+    apkMeta.textContent=(release.tag_name||'Latest version')+' · '+time(release.published_at)+' · Direct APK download';
+    document.getElementById('release-changes').textContent=releaseSection(release.body,'Changes');
+    document.getElementById('release-fixes').textContent=releaseSection(release.body,'Fixes');
+   }else{apkMeta.textContent='No public APK release is available yet.';}
    activity.replaceChildren();
-   runs.slice(0,5).forEach(run=>{
-    const row=document.createElement('a');row.className='activity';row.href=run.html_url;row.target='_blank';row.rel='noopener';row.style.color='inherit';row.style.textDecoration='none';
-    const info=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('small'),badge=document.createElement('span');
-    title.textContent='#'+run.run_number+' · '+(run.display_title||run.name);
-    meta.textContent=(run.head_branch||'main')+' · '+time(run.updated_at||run.created_at);
-    badge.className='status '+(run.conclusion||run.status||'');badge.textContent=run.status==='completed'?label(run.conclusion):label(run.status);
-    info.append(title,meta);row.append(info,badge);activity.append(row);
-   });
-   const successful=runs.find(r=>r.event==='push'&&r.head_branch==='main'&&r.status==='completed'&&r.conclusion==='success');
-   if(successful){
-    const version='1.'+String(Math.max(0,successful.run_number-154)).padStart(2,'0');
-    const url='https://github.com/kajo411/mYouTube/releases/download/v'+version+'/mYouTube.apk';
-    download.href=url;download.classList.remove('disabled');download.removeAttribute('aria-disabled');download.textContent='Download APK ↓';
-    apkTitle.textContent='mYouTube · Build #'+successful.run_number;
-    apkMeta.textContent='Version '+version+' · Direct APK download';
-   }else{
-    apkMeta.textContent='No successful main-branch build found yet.';
+   if(statusResponse.ok){
+    const status=await statusResponse.json(),runs=status.runs||[];
+    runs.slice(0,5).forEach(run=>{
+     const row=document.createElement('a');row.className='activity';row.href=run.url||'https://github.com/kajo411/mYouTube-downloads/releases';row.target='_blank';row.rel='noopener';row.style.color='inherit';row.style.textDecoration='none';
+     const info=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('small'),badge=document.createElement('span');
+     title.textContent='#'+run.run_number+' · mYouTube '+(run.version||'build');
+     meta.textContent=time(run.updated_at);
+     badge.className='status '+(run.status||'');badge.textContent=label(run.status);
+     info.append(title,meta);row.append(info,badge);activity.append(row);
+    });
    }
+   if(!activity.children.length){const row=document.createElement('div');row.className='activity';row.textContent='Build activity will appear after the next published build.';activity.append(row);}
    updated.textContent='Last refreshed '+new Date().toLocaleTimeString()+' · Auto-refresh 30s';
-  }catch(error){
-   updated.textContent='Live activity temporarily unavailable. Check GitHub Actions.';
-  }
+  }catch(error){updated.textContent='Download or build information temporarily unavailable.';}
  }
  refresh();setInterval(refresh,30000);
 })();
