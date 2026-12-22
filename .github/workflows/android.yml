@@ -66,7 +66,7 @@ jobs:
           VERSION="1.$(printf '%02d' "$((GITHUB_RUN_NUMBER - 154))")"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
-          echo "VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=GV-$VERSION" >> "$GITHUB_ENV"
       - name: Prepare permanent release signing key
         id: signing
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
@@ -107,7 +107,7 @@ jobs:
             SOURCE_APK="$(find app/build/outputs/apk -type f -name '*arm64-v8a*debug*.apk' -print -quit)"
           fi
           test -n "$SOURCE_APK"
-          APK_PATH="app/build/outputs/apk/mYouTube.apk"
+          APK_PATH="app/build/outputs/apk/mYouTube-GV.apk"
           mkdir -p "$(dirname "$APK_PATH")"
           cp "$SOURCE_APK" "$APK_PATH"
           test -s "$APK_PATH"
@@ -130,14 +130,14 @@ jobs:
       - name: Upload Beta APK
         uses: actions/upload-artifact@v4
         with:
-          name: mYouTube-beta-debug
+          name: mYouTube-GV-beta
           path: ${{ steps.name_apk.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 7
       - name: Upload dependency audit report
         uses: actions/upload-artifact@v4
         with:
-          name: mYouTube-dependency-audit
+          name: mYouTube-GV-dependency-audit
           path: audit/debug-runtime-dependencies.txt
           if-no-files-found: error
           retention-days: 7
@@ -145,13 +145,15 @@ jobs:
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.version.outputs.version }}
-          name: mYouTube v${{ steps.version.outputs.version }} (Build #${{ github.run_number }})
+          tag_name: gv-v${{ steps.version.outputs.version }}
+          name: mYouTube GV v${{ steps.version.outputs.version }} (Build #${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           prerelease: true
           generate_release_notes: true
           body: |
-            ## mYouTube Beta v${{ steps.version.outputs.version }} — Build #${{ github.run_number }}
+            ## mYouTube GV Beta v${{ steps.version.outputs.version }} — Build #${{ github.run_number }}
+
+**Engine:** GeckoView
 
             - [x] Android APK build completed
             - [x] Android Lint completed
