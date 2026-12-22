@@ -14,7 +14,8 @@ val releaseKeyPassword = System.getenv("SIGNING_KEY_PASSWORD") ?: localSigning.g
 
 android {
     namespace = "com.kajo.myoutube"
-    compileSdk = 36
+    compileSdk = 37
+    compileSdkExtension = 2
     defaultConfig {
         applicationId = "com.kajo.myoutube"
         minSdk = 24
