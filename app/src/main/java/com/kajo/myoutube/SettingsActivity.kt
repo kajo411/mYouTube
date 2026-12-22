@@ -5,9 +5,11 @@ import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import android.content.res.ColorStateList
+import android.graphics.Color
+import com.google.android.material.materialswitch.MaterialSwitch
 import io.github.edsuns.adfilter.AdFilter
 
 class SettingsActivity : Activity() {
@@ -19,11 +21,12 @@ class SettingsActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             val inset = (20 * resources.displayMetrics.density).toInt()
             setPadding(inset, inset, inset, inset)
-            setBackgroundColor(NativeUi.surfaceContainer(this@SettingsActivity))
+            setBackgroundColor(Color.BLACK)
         }
         content.addView(TextView(this).apply {
             text = "Pengaturan"
             textSize = 24f
+            setTextColor(Color.WHITE)
             setPadding(0, 0, 0, 16)
         })
 
@@ -74,9 +77,16 @@ class SettingsActivity : Activity() {
             val vertical = (10 * resources.displayMetrics.density).toInt()
             setPadding(0, vertical, 0, vertical)
         }
-        row.addView(Switch(this).apply {
+        row.addView(MaterialSwitch(this).apply {
             text = title
             textSize = 16f
+            setTextColor(Color.WHITE)
+            val states = arrayOf(
+                intArrayOf(android.R.attr.state_checked),
+                intArrayOf()
+            )
+            thumbTintList = ColorStateList(states, intArrayOf(Color.WHITE, Color.rgb(190, 190, 190)))
+            trackTintList = ColorStateList(states, intArrayOf(Color.rgb(190, 170, 255), Color.rgb(75, 75, 75)))
             isChecked = prefs.getBoolean(key, defaultValue)
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean(key, checked).apply()
@@ -88,7 +98,7 @@ class SettingsActivity : Activity() {
         row.addView(TextView(this).apply {
             text = description
             textSize = 13f
-            setTextColor(NativeUi.secondaryText(this@SettingsActivity))
+            setTextColor(Color.rgb(180, 180, 180))
             setPadding(0, 4, 0, 0)
         })
         return row
