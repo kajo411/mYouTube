@@ -119,6 +119,10 @@ class MainActivity : Activity() {
         webView = WebView(this).apply {
             setBackgroundColor(Color.BLACK)
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            // Keep the WebView renderer at foreground priority while media is playing in background.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WebView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, false)
+            }
         }
         root.addView(webView, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
