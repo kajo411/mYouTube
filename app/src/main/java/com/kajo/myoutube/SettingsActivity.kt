@@ -40,7 +40,7 @@ class SettingsActivity : Activity() {
         ))
         content.addView(toggle(
             "Background playback",
-            "Izinkan media WebView diputar tanpa gesture tambahan. Pemutaran di latar belakang bergantung pada dukungan situs dan Android.",
+            "Pertahankan sesi media aktif saat aplikasi diminimalkan. YouTube dan batasan Android tetap dapat memengaruhi pemutaran.",
             "background_playback", true
         ))
         content.addView(toggle(
