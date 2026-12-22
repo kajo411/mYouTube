@@ -22,11 +22,11 @@ val releaseKeyPassword = System.getenv("SIGNING_KEY_PASSWORD")
     ?: localSigning.getProperty("keyPassword")
 
 android {
-    namespace = "com.kajo.myoutube"
+    namespace = "app.myoutube"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.kajo.myoutube"
+        applicationId = "app.myoutube"
         minSdk = 24
         targetSdk = 34
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
