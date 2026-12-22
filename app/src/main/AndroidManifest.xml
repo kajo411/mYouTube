@@ -12,14 +12,14 @@
         android:usesCleartextTraffic="false"
         android:theme="@style/AppTheme">
         <receiver
-            android:name=".MediaActionReceiver"
+            android:name="com.kajo.myoutube.MediaActionReceiver"
             android:exported="false" />
         <service
-            android:name=".PlaybackKeepAliveService"
+            android:name="com.kajo.myoutube.PlaybackKeepAliveService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
         <activity
-            android:name=".MainActivity"
+            android:name="com.kajo.myoutube.MainActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout"
             android:exported="true"
             android:supportsPictureInPicture="true">
