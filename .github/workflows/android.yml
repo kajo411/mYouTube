@@ -28,6 +28,17 @@ jobs:
           gradle-version: "9.6.1"
       - name: Build debug APK (phone toolchain validation)
         run: gradle --no-daemon --stacktrace assembleDebug
+      - name: Apply configured APK filename
+        id: name_apk
+        shell: bash
+        run: |
+          APP_NAME="$(cat app-name.txt 2>/dev/null | tr '\r\n\t' ' ' | sed 's/  */ /g' | cut -c1-40)"
+          if [ -z "${APP_NAME// /}" ]; then APP_NAME="mYouTube"; fi
+          FILE_NAME="$(printf '%s' "$APP_NAME" | sed 's/[^A-Za-z0-9._ -]/_/g' | sed 's/^ *//;s/ *$//')"
+          if [ -z "${FILE_NAME// /}" ]; then FILE_NAME="mYouTube"; fi
+          APK_PATH="app/build/outputs/apk/debug/$FILE_NAME.apk"
+          mv app/build/outputs/apk/debug/app-debug.apk "$APK_PATH"
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
       - name: Run Android Lint
         run: gradle --no-daemon --stacktrace lintDebug
       - name: Export resolved runtime dependencies
@@ -38,7 +49,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mYouTube-beta-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.name_apk.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 7
       - name: Upload dependency audit report
@@ -53,7 +64,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          APK_PATH: app/build/outputs/apk/debug/app-debug.apk
+          APK_PATH: ${{ steps.name_apk.outputs.apk_path }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           BRANCH_NAME: ${{ github.ref_name }}
         run: |
