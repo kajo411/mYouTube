@@ -35,7 +35,7 @@ footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-
 <h1 data-i18n="headline">YouTube based on web.</h1><p class="sub" data-i18n="subtitle">With smart adblocking and less than 10MB size.</p>
 <section class="download">
  <div><h2 id="apk-title">Latest mYouTube APK</h2><p id="apk-meta">Finding the latest build…</p>
-  <div class="release-summary"><b data-i18n="changes">Changes</b><p id="release-changes" data-i18n="releaseChanges">SponsorBlock and DeArrow integration.</p><b data-i18n="fixes">Fixes</b><p id="release-fixes" data-i18n="releaseFixes">WebView startup and ad-filtering improvements.</p></div>
+  <div class="release-summary"><b id="release-kind" data-i18n="changes">Changes</b><p id="release-description">Loading release notes…</p></div>
  </div>
  <a class="btn disabled" id="download-apk" href="#" aria-disabled="true">Preparing APK…</a>
 </section>
@@ -52,7 +52,7 @@ footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-
 (() => {
  const base='https://api.github.com/repos/kajo411/mYouTube';
  const translations={
-  en:{headline:'YouTube based on web.',subtitle:'With smart adblocking and less than 10MB size.',changes:'Changes',fixes:'Fixes',releaseChanges:'SponsorBlock and DeArrow integration.',releaseFixes:'WebView startup and ad-filtering improvements.',installTitle:'Before installing this app',installNote:'If you already have an earlier mYouTube test build installed, uninstall it first, then install this APK. Test builds may use different signing certificates, so Android may reject an in-place update.',liveActivity:'Live activity',building:'Building APK',noActive:'No APK build running',latestBuild:'Latest APK build',progress:'Build progress',step:'Current step',waitingSteps:'Waiting for build steps…',liveRefresh:'Live refresh every second',updatedEvery:'Updated',allActivity:'All build activity ↗',fullChangelog:'Full changelog ↗',preparing:'Preparing APK…',download:'Download APK ↓',finding:'Finding the latest build…',version:'Version',direct:'Direct APK download',noBuild:'No successful main-branch build found yet.',refreshed:'Last refreshed',auto:'Auto-refresh 30s',unavailable:'Live activity temporarily unavailable. Check GitHub Actions.',connecting:'Connecting to GitHub Actions…',loading:'Loading latest workflow runs',loadingStatus:'Loading',timeUnavailable:'Time unavailable',success:'Success',failure:'Failed',cancelled:'Cancelled',in_progress:'In progress',queued:'Queued',waiting:'Waiting',completed:'Completed',unknown:'Unknown'},
+  en:{headline:'YouTube based on web.',subtitle:'With smart adblocking and less than 10MB size.',changes:'Changes',fixes:'Fixes',releaseChanges:'Latest version changes.',releaseFixes:'Latest revision fixes.',installTitle:'Before installing this app',installNote:'If you already have an earlier mYouTube test build installed, uninstall it first, then install this APK. Test builds may use different signing certificates, so Android may reject an in-place update.',liveActivity:'Live activity',building:'Building APK',noActive:'No APK build running',latestBuild:'Latest APK build',progress:'Build progress',step:'Current step',waitingSteps:'Waiting for build steps…',liveRefresh:'Live refresh every second',updatedEvery:'Updated',allActivity:'All build activity ↗',fullChangelog:'Full changelog ↗',preparing:'Preparing APK…',download:'Download APK ↓',finding:'Finding the latest build…',version:'Version',direct:'Direct APK download',noBuild:'No successful main-branch build found yet.',refreshed:'Last refreshed',auto:'Auto-refresh 30s',unavailable:'Live activity temporarily unavailable. Check GitHub Actions.',connecting:'Connecting to GitHub Actions…',loading:'Loading latest workflow runs',loadingStatus:'Loading',timeUnavailable:'Time unavailable',success:'Success',failure:'Failed',cancelled:'Cancelled',in_progress:'In progress',queued:'Queued',waiting:'Waiting',completed:'Completed',unknown:'Unknown'},
   id:{headline:'YouTube berbasis web.',subtitle:'Dengan pemblokir iklan pintar dan ukuran kurang dari 10MB.',changes:'Perubahan',fixes:'Perbaikan',releaseChanges:'Integrasi SponsorBlock dan DeArrow.',releaseFixes:'Peningkatan proses awal WebView dan penyaringan iklan.',installTitle:'Sebelum memasang aplikasi',installNote:'Jika kamu masih memasang versi uji mYouTube sebelumnya, hapus instalasinya terlebih dahulu sebelum memasang APK ini. Versi uji mungkin menggunakan sertifikat tanda tangan berbeda sehingga Android menolak pembaruan langsung.',liveActivity:'Aktivitas terbaru',building:'Sedang membangun APK',noActive:'Tidak ada proses build APK',latestBuild:'Build APK terakhir',progress:'Progres build',step:'Langkah saat ini',waitingSteps:'Menunggu langkah build…',liveRefresh:'Diperbarui setiap detik',updatedEvery:'Diperbarui',allActivity:'Semua aktivitas build ↗',fullChangelog:'Catatan perubahan lengkap ↗',preparing:'Menyiapkan APK…',download:'Unduh APK ↓',finding:'Mencari build terbaru…',version:'Versi',direct:'Unduh APK langsung',noBuild:'Belum ada build branch utama yang berhasil.',refreshed:'Terakhir diperbarui',auto:'Pembaruan otomatis 30 detik',unavailable:'Aktivitas sementara tidak tersedia. Periksa GitHub Actions.',connecting:'Menghubungkan ke GitHub Actions…',loading:'Memuat aktivitas workflow terbaru',loadingStatus:'Memuat',timeUnavailable:'Waktu tidak tersedia',success:'Berhasil',failure:'Gagal',cancelled:'Dibatalkan',in_progress:'Sedang berjalan',queued:'Dalam antrean',waiting:'Menunggu',completed:'Selesai',unknown:'Tidak diketahui'}
  };
  let lang='en';
@@ -68,6 +68,7 @@ footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-
  document.getElementById('language-toggle').addEventListener('click',()=>{lang=lang==='en'?'id':'en';try{localStorage.setItem('myoutube-lang',lang)}catch(e){}applyLanguage();});
  const activity=document.getElementById('activity'),download=document.getElementById('download-apk');
  const apkTitle=document.getElementById('apk-title'),apkMeta=document.getElementById('apk-meta'),updated=document.getElementById('updated');
+ const releaseKind=document.getElementById('release-kind'),releaseDescription=document.getElementById('release-description');
  const label=s=>t(s||'unknown');
  const time=s=>s?new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):t('timeUnavailable');
  let lastRuns=[],lastPoll=0,lastBuild=null,lastProgress={percent:0,stage:''},lastRefreshAt=0;
@@ -126,8 +127,36 @@ footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-
    });
    const successful=androidRuns.find(r=>r.status==='completed'&&r.conclusion==='success');
    if(successful){
-    const version='1.'+String(Math.max(0,successful.run_number-154)).padStart(2,'0');
-    const url='https://github.com/kajo411/mYouTube/releases/download/v'+version+'/mYouTube.apk';
+    const releasesResponse=await fetch(base+'/releases?per_page=30',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
+    if(!releasesResponse.ok)throw new Error('GitHub releases API '+releasesResponse.status);
+    const releases=await releasesResponse.json();
+    const release=releases.find(item=>(item.name||'').includes('Build #'+successful.run_number));
+    if(!release)throw new Error('Release for latest successful build not found');
+    const tag=release.tag_name||'';
+    const version=tag.replace(/^v/,'').replace(/-rev-/ig,' rev ').replace(/-rev$/i,' rev');
+    const isRevision=/-rev(?:-|$)/i.test(tag);
+    const section=isRevision?'Fixes':'Changes';
+    const lines=(release.body||'').split(/\r?\n/);
+    let collecting=false;const notes=[];
+    for(const line of lines){
+     if(/^##\s+/i.test(line)){collecting=new RegExp('^##\\s+'+section+'\\s*
+   lastRefreshAt=Date.now();
+   updated.textContent=t('refreshed')+' '+new Date().toLocaleTimeString()+' · '+t('liveRefresh');
+  }catch(error){updated.textContent=t('unavailable');}
+ }
+ function tick(){
+  if(lastBuild)renderBuild();
+ }
+ applyLanguage();refresh();setInterval(refresh,15000);setInterval(tick,1000);
+})();
+</script>
+</body></html>,'i').test(line.trim());continue;}
+     if(collecting&&line.trim())notes.push(line.replace(/^\s*[-*]\s*/,'').trim());
+    }
+    releaseKind.textContent=section;
+    releaseDescription.textContent=notes.join(' · ')||'—';
+    releaseKind.setAttribute('data-i18n',section.toLowerCase());
+    const url='https://github.com/kajo411/mYouTube/releases/download/'+encodeURIComponent(tag)+'/mYouTube.apk';
     download.href=url;download.classList.remove('disabled');download.removeAttribute('aria-disabled');download.textContent=t('download');
     apkTitle.textContent='mYouTube · Build #'+successful.run_number;
     apkMeta.textContent=t('version')+' '+version+' · '+t('direct');
