@@ -173,8 +173,12 @@ class MainActivity : Activity() {
 
 
     private fun configureWebView() {
-        CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+        val cookieManager = CookieManager.getInstance()
+        cookieManager.setAcceptCookie(true)
+        cookieManager.setAcceptThirdPartyCookies(webView, true)
+        // Keep WebView's normal persistent HTTP cache and site storage enabled.
+        webView.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+        webView.settings.databaseEnabled = true
         webView.settings.javaScriptEnabled = true
         webView.settings.mediaPlaybackRequiresUserGesture = !settingsPrefs.getBoolean("background_playback", true)
         webView.addJavascriptInterface(PlaybackBridge(), "MyoutubePlayback")
@@ -202,10 +206,8 @@ class MainActivity : Activity() {
                 val uri = request.url
                 if (uri.scheme != "https") return true
                 val host = uri.host ?: return true
-                if (DomainGuard.isGoogleSignIn(host)) {
-                    openExternalSignIn(uri)
-                    return true
-                }
+                // Keep Google sign-in inside this WebView so its cookies and
+                // YouTube's authenticated session share the same persistent profile.
                 return !DomainGuard.isAllowed(host)
             }
 
@@ -662,24 +664,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun openExternalSignIn(uri: Uri) {
-        try {
-            // Google authentication must run in the user's browser profile.
-            // Chrome Custom Tabs shares that browser session without exposing
-            // Google credentials or copying cookies into this app's WebView.
-            val customTab = androidx.browser.customtabs.CustomTabsIntent.Builder()
-                .setShowTitle(false)
-                .build()
-            customTab.launchUrl(this, uri)
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, uri))
-            } catch (_: Exception) {
-                Toast.makeText(this, "A browser for Google sign-in could not be opened.", Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
     private fun persistLastPage(url: String) {
         val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
         val host = uri.host.orEmpty().lowercase()
@@ -759,6 +743,8 @@ class MainActivity : Activity() {
     override fun onPause() {
         activityInBackground = true
         statusBarHandler.removeCallbacks(statusBarCheck)
+        // Persist the WebView cookie jar when leaving the app.
+        runCatching { CookieManager.getInstance().flush() }
         super.onPause()
     }
 
@@ -768,6 +754,7 @@ class MainActivity : Activity() {
             mediaCommandReceiverRegistered = false
         }
         statusBarHandler.removeCallbacks(statusBarCheck)
+        runCatching { CookieManager.getInstance().flush() }
         webView.stopLoading()
         webView.destroy()
         super.onDestroy()
