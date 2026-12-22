@@ -27,6 +27,10 @@ class SettingsActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("personalization", MODE_PRIVATE) }
     private val pickerRequest = 4102
     private val exportRequest = 4103
+    private companion object {
+        const val MAX_ICON_BYTES = 2L * 1024 * 1024
+        const val MAX_ICON_DIMENSION = 1024
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -188,17 +192,39 @@ class SettingsActivity : Activity() {
         if (!safeName.lowercase().endsWith(".png")) return false
         val target = File(folder, safeName)
         return try {
-            contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(target).use { output -> input.copyTo(output) }
-            } ?: return false
-            if (target.length() > 2 * 1024 * 1024) {
+            val copied = contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(target).use { output ->
+                    val buffer = ByteArray(8192)
+                    var total = 0L
+                    var firstChunk = true
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > MAX_ICON_BYTES) return@use false
+                        if (firstChunk) {
+                            val pngSignature = byteArrayOf(
+                                0x89.toByte(), 0x50, 0x4E, 0x47,
+                                0x0D, 0x0A, 0x1A, 0x0A
+                            )
+                            if (count < pngSignature.size ||
+                                !buffer.copyOfRange(0, pngSignature.size).contentEquals(pngSignature)
+                            ) return@use false
+                            firstChunk = false
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                    !firstChunk
+                }
+            } ?: false
+            if (!copied) {
                 target.delete()
                 return false
             }
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(target.absolutePath, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0 ||
-                bounds.outWidth > 1024 || bounds.outHeight > 1024) {
+                bounds.outWidth > MAX_ICON_DIMENSION || bounds.outHeight > MAX_ICON_DIMENSION) {
                 target.delete()
                 return false
             }
