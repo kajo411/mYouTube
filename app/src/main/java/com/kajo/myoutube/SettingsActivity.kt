@@ -135,10 +135,22 @@ class SettingsActivity : Activity() {
             Toast.makeText(this, "Upload ikon launcher PNG terlebih dahulu.", Toast.LENGTH_LONG).show()
             return
         }
+
+        // Use the current text field value, even if the user has not pressed Save yet.
+        val currentName = normalizedAppName()
+        prefs.edit().putString("app_name", currentName).apply()
+        val safeFileName = currentName
+            .replace(Regex("[^A-Za-z0-9 _.-]"), "")
+            .trim()
+            .trim('.')
+            .replace(Regex("\\s+"), " ")
+            .take(40)
+            .ifBlank { "mYouTube" }
+
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "image/png"
-            putExtra(Intent.EXTRA_TITLE, "launcher.png")
+            putExtra(Intent.EXTRA_TITLE, "$safeFileName-launcher.png")
         }
         startActivityForResult(intent, exportIconRequest)
     }
