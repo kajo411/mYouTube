@@ -61,7 +61,7 @@ class HdrPlayerActivity : Activity() {
         })
         urlInput = EditText(this).apply {
             hint = "https://example.com/video.mp4"
-            singleLine = true
+            setSingleLine(true)
             textSize = 14f
             setTextColor(Color.WHITE)
             setHintTextColor(0xFF888888.toInt())
