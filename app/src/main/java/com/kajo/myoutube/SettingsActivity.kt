@@ -2,6 +2,9 @@ package com.kajo.myoutube
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.graphics.drawable.Icon
+import android.os.Build
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
@@ -46,7 +49,7 @@ class SettingsActivity : Activity() {
         content.addView(TextView(this).apply { text = "Nama browser" })
         browserName = EditText(this).apply {
             hint = "Contoh: Kajo Browser"
-            singleLine = true
+            setSingleLine(true)
         }
         content.addView(browserName)
         content.addView(TextView(this).apply {
@@ -59,7 +62,7 @@ class SettingsActivity : Activity() {
         }
         content.addView(packName)
         content.addView(TextView(this).apply {
-            text = "Gunakan nama file PNG: back.png, reload.png, home.png, settings.png."
+            text = "Toolbar: back.png, reload.png, home.png, settings.png. Launcher: launcher.png."
             textSize = 13f
             setPadding(0, 8, 0, 8)
         })
@@ -71,6 +74,10 @@ class SettingsActivity : Activity() {
             textSize = 13f
             setPadding(0, 8, 0, 8)
         }
+        content.addView(Button(this).apply {
+            text = "Pasang ikon ke launcher"
+            setOnClickListener { createLauncherShortcut() }
+        })
         content.addView(status)
         content.addView(TextView(this).apply {
             text = "Preview ikon"
@@ -101,6 +108,51 @@ class SettingsActivity : Activity() {
         prefs.edit().putString("browser_name", name).putString("icon_pack", pack).apply()
         Toast.makeText(this, "Personalisasi disimpan", Toast.LENGTH_SHORT).show()
         refreshPreview()
+    }
+
+    private fun createLauncherShortcut() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            Toast.makeText(this, "Shortcut ikon kustom memerlukan Android 8.0 atau lebih baru.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val pack = safePackName(packName.text.toString())
+        if (pack.isBlank()) {
+            packName.error = "Isi nama icon pack terlebih dahulu"
+            return
+        }
+        val iconFile = File(filesDir, "iconpacks/$pack/launcher.png")
+        if (!iconFile.isFile) {
+            Toast.makeText(this, "Upload PNG bernama launcher.png terlebih dahulu.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val bitmap = BitmapFactory.decodeFile(iconFile.absolutePath)
+        if (bitmap == null) {
+            Toast.makeText(this, "File launcher.png tidak bisa dibaca.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val shortcutManager = getSystemService(android.content.pm.ShortcutManager::class.java)
+        if (shortcutManager == null || !shortcutManager.isRequestPinShortcutSupported) {
+            Toast.makeText(this, "Launcher perangkat tidak mendukung pemasangan shortcut.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val label = browserName.text.toString().trim().ifBlank { "mYouTube" }.take(40)
+        val launchIntent = Intent(this, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val shortcut = ShortcutInfo.Builder(this, "custom_launcher_icon")
+            .setShortLabel(label)
+            .setLongLabel(label)
+            .setIcon(Icon.createWithBitmap(bitmap))
+            .setIntent(launchIntent)
+            .build()
+        val accepted = shortcutManager.requestPinShortcut(shortcut, null)
+        Toast.makeText(
+            this,
+            if (accepted) "Permintaan shortcut dikirim. Konfirmasi di launcher perangkat."
+            else "Launcher belum menerima permintaan shortcut.",
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     private fun openPngPicker() {
