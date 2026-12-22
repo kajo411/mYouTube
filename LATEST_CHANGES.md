@@ -87,3 +87,12 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Change:** Explicitly disable `android:windowActionBar` in the app theme while retaining the title-free black full-screen theme.
 - **CI:** Pending.
 - **Emulator retest:** Pending Build #252 APK.
+
+
+## 2026-12-23 — Native HDR player foundation
+
+### Next build (planned version 2.00)
+- **Change:** Add an optional Media3 native player for direct HTTP/HTTPS video URLs shared to mYouTube. Keep YouTube playback in its existing WebView and do not extract or intercept YouTube streams.
+- **Change:** Display HDR10, HDR10+, Dolby Vision display capability and HEVC Main10 decoder diagnostics; identify HDR transfer metadata when Media3 reports the input format.
+- **Testing:** CI and emulator playback checks pending. Emulator capability limits must be reported separately from device support.
+- **Version:** 2.00 (new playback feature).

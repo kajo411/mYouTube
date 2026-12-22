@@ -49,8 +49,10 @@ jobs:
         id: version
         shell: bash
         run: |
-          VERSION="1.$(printf '%02d' "$((GITHUB_RUN_NUMBER - 154))")"
+          VERSION="2.00""
+          TAG_VERSION="${VERSION// /-}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag_version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
           echo "VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
       - name: Prepare permanent release signing key
@@ -129,7 +131,7 @@ jobs:
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.version.outputs.version }}
+          tag_name: v${{ steps.version.outputs.tag_version }}
           name: mYouTube v${{ steps.version.outputs.version }} RC (Build #${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           prerelease: true
