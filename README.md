@@ -47,3 +47,17 @@ app/build/outputs/apk/debug/app-debug.apk
 ## License
 
 Project source: MIT. Third-party components retain their respective licenses. See the notices and license files under `third_party/`.
+
+
+## Community Video Enhancements
+
+mYouTube integrates the official community APIs for **SponsorBlock** and **DeArrow**:
+- SponsorBlock automatically skips supported community-submitted video segments.
+- DeArrow can replace supported clickbait titles and thumbnails with trusted community submissions.
+- Video IDs are queried through the services' SHA-256 hash-prefix endpoints where supported.
+- These features require an internet connection and may not have data for every video.
+
+SponsorBlock and DeArrow are independent open-source community projects. mYouTube is not affiliated with or endorsed by their maintainers. API and community-data use is subject to their respective terms and licenses.
+
+- SponsorBlock: https://github.com/ajayyy/SponsorBlock
+- DeArrow: https://github.com/ajayyy/DeArrow

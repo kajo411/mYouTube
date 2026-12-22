@@ -250,6 +250,7 @@ class MainActivity : Activity() {
                 applySystemFontToWebPage(url)
                 applyDarkReaderToPage(url)
                 applyAdBlockCosmetics(url)
+                CommunityVideoTools.install(this@MainActivity, view, url)
                 installPlaybackLifecycleHooks(url)
                 installBackgroundPlaybackCompatibility(url)
                 updatePipParamsFromVideo()
