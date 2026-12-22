@@ -2,10 +2,6 @@ package com.kajo.myoutube
 
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.drawable.BitmapDrawable
-import java.io.File
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -35,7 +31,6 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var offlinePanel: LinearLayout
     private val homeUrl = "https://m.youtube.com/"
-    private val toolbarButtons = mutableMapOf<String, ImageButton>()
     private val statusBarHandler = Handler(Looper.getMainLooper())
     private val statusBarCheck = object : Runnable {
         override fun run() {
@@ -86,7 +81,6 @@ class MainActivity : Activity() {
                 setPadding(0, 0, 0, 0)
                 setOnClickListener { callback() }
             }
-            toolbarButtons[key] = button
             toolbar.addView(button, LinearLayout.LayoutParams(
                 0, (48 * resources.displayMetrics.density).toInt(), 1f
             ))
@@ -138,28 +132,9 @@ class MainActivity : Activity() {
         super.onResume()
         statusBarHandler.removeCallbacks(statusBarCheck)
         statusBarHandler.post(statusBarCheck)
-        applyCustomToolbarIcons()
         updateStatusBarIconContrast()
     }
 
-    private fun applyCustomToolbarIcons() {
-        val prefs = getSharedPreferences("personalization", MODE_PRIVATE)
-        val pack = prefs.getString("icon_pack", "")?.takeIf { it.isNotBlank() } ?: return
-        val folder = File(filesDir, "iconpacks/$pack")
-        val density = resources.displayMetrics.density
-        toolbarButtons.forEach { (key, button) ->
-            val iconFile = File(folder, "$key.png")
-            if (!iconFile.isFile) return@forEach
-            val bitmap = BitmapFactory.decodeFile(iconFile.absolutePath) ?: return@forEach
-            val size = (22 * density).toInt()
-            val scaled = Bitmap.createScaledBitmap(bitmap, size, size, true)
-            val drawable = BitmapDrawable(resources, scaled).apply {
-                setBounds(0, 0, size, size)
-            }
-            button.setImageDrawable(drawable)
-            button.imageTintList = null
-        }
-    }
 
     private fun configureWebView() {
         CookieManager.getInstance().setAcceptCookie(true)
