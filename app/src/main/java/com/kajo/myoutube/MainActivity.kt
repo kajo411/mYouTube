@@ -12,6 +12,7 @@ import android.view.Gravity
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -22,6 +23,12 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import android.app.Activity
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.pm.ServiceInfo
 import android.app.PictureInPictureParams
 import android.os.Build
 import android.util.Rational
@@ -36,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var offlinePanel: LinearLayout
     private val settingsPrefs by lazy { getSharedPreferences("myoutube_settings", MODE_PRIVATE) }
     private val homeUrl = "https://m.youtube.com/"
+    @Volatile private var videoIsPlaying = false
     private val statusBarHandler = Handler(Looper.getMainLooper())
     private val statusBarCheck = object : Runnable {
         override fun run() {
@@ -145,10 +153,7 @@ class MainActivity : Activity() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                     settingsPrefs.getBoolean("pip_enabled", true)
                 ) {
-                    val params = PictureInPictureParams.Builder()
-                        .setAspectRatio(Rational(16, 9))
-                        .build()
-                    enterPictureInPictureMode(params)
+                    enterPipWithDetectedVideo()
                 }
             }
         }
@@ -160,6 +165,7 @@ class MainActivity : Activity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
         webView.settings.javaScriptEnabled = true
         webView.settings.mediaPlaybackRequiresUserGesture = !settingsPrefs.getBoolean("background_playback", true)
+        webView.addJavascriptInterface(PlaybackBridge(), "MyoutubePlayback")
         // Use Android's default sans-serif as the WebView generic font fallback.
         webView.settings.setStandardFontFamily("sans-serif")
         webView.settings.setSansSerifFontFamily("sans-serif")
@@ -208,6 +214,8 @@ class MainActivity : Activity() {
                 applySystemFontToWebPage(url)
                 applyForcedDarkToPage(url)
                 applyAdBlockCosmetics(url)
+                installPlaybackLifecycleHooks(url)
+                updatePipParamsFromVideo()
                 updateStatusBarIconContrast()
             }
 
@@ -293,6 +301,114 @@ class MainActivity : Activity() {
             })();
         """.trimIndent()
         webView.evaluateJavascript(script, null)
+    }
+
+    private fun installPlaybackLifecycleHooks(url: String) {
+        val host = Uri.parse(url).host.orEmpty().lowercase()
+        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
+        val enabled = settingsPrefs.getBoolean("background_playback", true)
+        val script = """
+            (function() {
+              if (window.__myoutubePlaybackHooks) return;
+              window.__myoutubePlaybackHooks = true;
+              document.addEventListener('play', function(e) {
+                if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
+                  window.MyoutubePlayback.onPlay();
+                }
+              }, true);
+              document.addEventListener('pause', function(e) {
+                if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
+                  window.MyoutubePlayback.onPause();
+                }
+              }, true);
+              document.addEventListener('ended', function(e) {
+                if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
+                  window.MyoutubePlayback.onPause();
+                }
+              }, true);
+            })();
+        """.trimIndent()
+        if (enabled) webView.evaluateJavascript(script, null)
+        else stopPlaybackKeepAlive()
+    }
+
+    private inner class PlaybackBridge {
+        @JavascriptInterface fun onPlay() {
+            runOnUiThread {
+                if (!settingsPrefs.getBoolean("background_playback", true)) return@runOnUiThread
+                videoIsPlaying = true
+                startPlaybackKeepAlive()
+                updatePipParamsFromVideo()
+            }
+        }
+        @JavascriptInterface fun onPause() {
+            runOnUiThread {
+                videoIsPlaying = false
+                stopPlaybackKeepAlive()
+                updatePipParamsFromVideo()
+            }
+        }
+    }
+
+    private fun startPlaybackKeepAlive() {
+        val intent = Intent(this, PlaybackKeepAliveService::class.java)
+            .setAction(PlaybackKeepAliveService.ACTION_START)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent)
+            else startService(intent)
+        } catch (_: Exception) {
+            // Android may reject background service starts; foreground playback remains best effort.
+        }
+    }
+
+    private fun stopPlaybackKeepAlive() {
+        val intent = Intent(this, PlaybackKeepAliveService::class.java)
+            .setAction(PlaybackKeepAliveService.ACTION_STOP)
+        try { startService(intent) } catch (_: Exception) { stopService(intent) }
+    }
+
+    private fun updatePipParamsFromVideo() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !settingsPrefs.getBoolean("pip_enabled", true)) return
+        webView.evaluateJavascript(
+            "(function(){var v=document.querySelector('video');return v&&v.videoWidth>0&&v.videoHeight>0?(v.videoWidth+'/'+v.videoHeight):'16/9';})()"
+        ) { value ->
+            val ratioText = value?.trim()?.trim('"') ?: "16/9"
+            val parts = ratioText.split('/')
+            val width = parts.getOrNull(0)?.toIntOrNull() ?: 16
+            val height = parts.getOrNull(1)?.toIntOrNull() ?: 9
+            val ratio = (width.toFloat() / height.coerceAtLeast(1)).coerceIn(1f / 2.39f, 2.39f)
+            val builder = PictureInPictureParams.Builder()
+                .setAspectRatio(Rational((ratio * 1000).toInt().coerceAtLeast(1), 1000))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                builder.setSeamlessResizeEnabled(true)
+                builder.setAutoEnterEnabled(videoIsPlaying)
+            }
+            setPictureInPictureParams(builder.build())
+        }
+    }
+
+    private fun enterPipWithDetectedVideo() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        webView.evaluateJavascript(
+            "(function(){var v=document.querySelector('video');return v&&v.videoWidth>0&&v.videoHeight>0?(v.videoWidth+'/'+v.videoHeight):'16/9';})()"
+        ) { value ->
+            val parts = (value?.trim()?.trim('"') ?: "16/9").split('/')
+            val width = parts.getOrNull(0)?.toIntOrNull() ?: 16
+            val height = parts.getOrNull(1)?.toIntOrNull() ?: 9
+            val ratio = (width.toFloat() / height.coerceAtLeast(1)).coerceIn(1f / 2.39f, 2.39f)
+            val builder = PictureInPictureParams.Builder()
+                .setAspectRatio(Rational((ratio * 1000).toInt().coerceAtLeast(1), 1000))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setSeamlessResizeEnabled(true)
+            enterPictureInPictureMode(builder.build())
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
+            settingsPrefs.getBoolean("pip_enabled", true) && videoIsPlaying
+        ) enterPipWithDetectedVideo()
     }
 
     private fun applyPlaybackAndDarkSettings() {
