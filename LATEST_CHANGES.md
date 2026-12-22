@@ -52,3 +52,13 @@ This file is the durable project change record. Keep existing entries; append ne
 - Latest recorded app commit: `7362874261ace65e4c0727c23657682d4a992faf`
 - Real-device verification: **Not yet reported by user**
 - Add the next entry whenever a new app-code build is created. Do not delete or rewrite previous build entries.
+
+
+## 2026-12-23 — Website live APK build activity
+
+- **Change:** Added a live APK build card showing the Android CI build number, derived app version, workflow status, current step, and progress percentage based on completed GitHub Actions steps.
+- **Refresh:** The page updates its display every second and polls GitHub Actions every 15 seconds to stay within unauthenticated API limits.
+- **Progress note:** Percentage represents completed workflow steps, not byte-level compilation progress.
+- **Website:** Updated on the primary Tiiny Host site and mirrored in the repository.
+- **Android CI:** Website-only changes are now excluded from Android APK builds.
+- **Device test:** Not applicable; website UI needs browser verification.
