@@ -20,6 +20,8 @@ class PlaybackKeepAliveService : Service() {
         const val ACTION_START = "com.kajo.myoutube.playback.START"
         const val ACTION_STOP = "com.kajo.myoutube.playback.STOP"
         const val ACTION_METADATA = "com.kajo.myoutube.playback.METADATA"
+        const val ACTION_STATE = "com.kajo.myoutube.playback.STATE"
+        const val EXTRA_PLAYING = "playing"
         const val ACTION_MEDIA_PLAY = "com.kajo.myoutube.playback.MEDIA_PLAY"
         const val ACTION_MEDIA_PAUSE = "com.kajo.myoutube.playback.MEDIA_PAUSE"
         const val EXTRA_TITLE = "title"
@@ -86,9 +88,14 @@ class PlaybackKeepAliveService : Service() {
                     mediaSession.release()
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
-                else @Suppress("DEPRECATION") stopForeground(true)
+                else stopForeground(true)
                 stopSelf()
                 return START_NOT_STICKY
+            }
+            ACTION_STATE -> {
+                isPlaying = intent.getBooleanExtra(EXTRA_PLAYING, isPlaying)
+                publishPlaybackState()
+                publishNotification()
             }
             ACTION_METADATA -> {
                 title = intent.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() } ?: title

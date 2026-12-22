@@ -410,6 +410,13 @@ class MainActivity : Activity() {
         mediaCommandReceiverRegistered = true
     }
 
+    private fun updateMediaPlaybackState(playing: Boolean) {
+        val intent = Intent(this, PlaybackKeepAliveService::class.java)
+            .setAction(PlaybackKeepAliveService.ACTION_STATE)
+            .putExtra(PlaybackKeepAliveService.EXTRA_PLAYING, playing)
+        try { startService(intent) } catch (_: Exception) { }
+    }
+
     private fun updateMediaSessionMetadata(title: String, artist: String, durationMs: Long) {
         val intent = Intent(this, PlaybackKeepAliveService::class.java)
             .setAction(PlaybackKeepAliveService.ACTION_METADATA)
@@ -460,6 +467,7 @@ class MainActivity : Activity() {
                     }, 450L)
                 } else {
                     videoIsPlaying = false
+                    updateMediaPlaybackState(false)
                     stopPlaybackKeepAlive()
                 }
                 updatePipParamsFromVideo()
