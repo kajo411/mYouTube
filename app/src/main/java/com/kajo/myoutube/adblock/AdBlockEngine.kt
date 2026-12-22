@@ -6,13 +6,33 @@ import android.webkit.WebResourceResponse
 import java.io.ByteArrayInputStream
 
 /**
- * Conservative built-in filters plus a host-only subset of HaGeZi Multi PRO.
- * YouTube media hosts are explicitly protected because ads and video can share
- * first-party delivery infrastructure.
+ * Lightweight, declarative WebView filter engine.
+ *
+ * Supports a safe subset of Adblock Plus network syntax: domain-anchored rules
+ * (||host^ and ||host/path), URL-prefix rules, and @@ exceptions. Cosmetic
+ * selectors are injected by MainActivity because WebView does not expose the
+ * Chrome extension APIs used by the official uBlock Origin Lite extension.
  */
 object AdBlockEngine {
+    private data class NetworkRule(
+        val host: String?,
+        val pathPrefix: String?,
+        val urlPrefix: String?,
+        val exception: Boolean
+    ) {
+        fun matches(hostValue: String, pathValue: String, urlValue: String): Boolean {
+            if (urlPrefix != null) return urlValue.startsWith(urlPrefix, ignoreCase = true)
+            val ruleHost = host ?: return false
+            if (hostValue != ruleHost && !hostValue.endsWith(".$ruleHost")) return false
+            return pathPrefix == null || pathValue.startsWith(pathPrefix, ignoreCase = true)
+        }
+    }
+
     @Volatile
     private var hageziHosts: Set<String> = emptySet()
+
+    @Volatile
+    private var networkRules: List<NetworkRule> = emptyList()
 
     private val protectedHosts = setOf(
         "youtube.com",
@@ -47,16 +67,60 @@ object AdBlockEngine {
         "pixel.facebook.com", "an.facebook.com", "connect.facebook.net"
     )
 
-    // Only plain, host-anchored rules are imported from HaGeZi. Rules with
-    // options, exceptions, regexes, or cosmetic syntax are intentionally skipped.
     private val validDomain = Regex("^[a-z0-9.-]{1,253}$")
 
-    // These paths are ad-specific endpoints on YouTube/Google hosts. Keep the
-    // matching narrow; never block general player, manifest, or googlevideo URLs.
+    // Narrow first-party ad endpoints only. Do not match player, manifest, or media URLs.
     private val blockedPathMarkers = listOf(
         "/pagead/ads", "/pagead/lvz", "/api/stats/ads", "/get_midroll_info",
-        "/ptracking", "/pagead/gen_204"
+        "/ptracking", "/pagead/gen_204", "/youtubei/v1/log_event"
     )
+
+    /**
+     * Reads a compact ABP-style ruleset from app assets. Unsupported syntax is
+     * ignored deliberately instead of being interpreted too broadly.
+     */
+    fun loadFilterRules(assets: AssetManager) {
+        runCatching {
+            val parsed = ArrayList<NetworkRule>(256)
+            assets.open("myoutube-filters.txt").bufferedReader().useLines { lines ->
+                lines.forEach { raw ->
+                    parseRule(raw)?.let(parsed::add)
+                }
+            }
+            networkRules = parsed
+        }
+    }
+
+    private fun parseRule(raw: String): NetworkRule? {
+        var line = raw.trim()
+        if (line.isEmpty() || line.startsWith("!") || line.startsWith("[") ||
+            line.startsWith("#") || line.contains("$") || line.startsWith("/")
+        ) return null
+
+        val exception = line.startsWith("@@")
+        if (exception) line = line.removePrefix("@@")
+
+        if (line.startsWith("||")) {
+            val body = line.removePrefix("||")
+            val slash = body.indexOf('/')
+            val domainPart = if (slash >= 0) body.substring(0, slash) else body.removeSuffix("^")
+            val domain = domainPart.removeSuffix("^").lowercase()
+            if (!validDomain.matches(domain) || domain.startsWith(".") ||
+                domain.endsWith(".") || domain.contains("..")
+            ) return null
+
+            val path = if (slash >= 0) body.substring(slash).substringBefore('^') else null
+            return NetworkRule(domain, path?.takeIf { it.isNotEmpty() }, null, exception)
+        }
+
+        if (line.startsWith("|https://") || line.startsWith("|http://")) {
+            val prefix = line.removePrefix("|")
+            if (prefix.any { it.isWhitespace() }) return null
+            return NetworkRule(null, null, prefix, exception)
+        }
+
+        return null
+    }
 
     fun loadHaGeZiBlocklist(assets: AssetManager) {
         runCatching {
@@ -76,9 +140,7 @@ object AdBlockEngine {
                     }
                 }
             }
-            if (parsed.size >= 10_000) {
-                hageziHosts = parsed
-            }
+            if (parsed.size >= 10_000) hageziHosts = parsed
         }
     }
 
@@ -88,18 +150,22 @@ object AdBlockEngine {
         if (scheme != "http" && scheme != "https") return false
         val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
 
-        val protected = isProtectedHost(host)
-        if (!protected && (
-            blockedHosts.any { host == it || host.endsWith(".$it") } ||
-                isInHaGeZiList(host)
-        )) {
-            return true
-        }
+        // First-party playback and authentication infrastructure always wins.
+        if (isProtectedHost(host)) return false
+
+        val path = uri.encodedPath.orEmpty().ifEmpty { "/" }
+        val rules = networkRules
+        if (rules.any { it.exception && it.matches(host, path, url) }) return false
+        if (rules.any { !it.exception && it.matches(host, path, url) }) return true
+
+        if (blockedHosts.any { host == it || host.endsWith(".$it") } ||
+            isInHaGeZiList(host)
+        ) return true
 
         val isYoutubeOrGoogle = host == "youtube.com" || host.endsWith(".youtube.com") ||
             host == "google.com" || host.endsWith(".google.com")
         return isYoutubeOrGoogle && blockedPathMarkers.any {
-            uri.path.orEmpty().lowercase().contains(it)
+            path.lowercase().contains(it)
         }
     }
 

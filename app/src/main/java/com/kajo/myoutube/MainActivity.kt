@@ -91,6 +91,7 @@ class MainActivity : Activity() {
         setStatusBarDarkIcons(false)
         // Parse the large optional host list off the UI thread so the first frame is not blocked.
         Thread({
+            AdBlockEngine.loadFilterRules(assets)
             AdBlockEngine.loadHaGeZiBlocklist(assets)
         }, "mYouTube-AdBlockInit").apply {
             isDaemon = true
@@ -121,7 +122,7 @@ class MainActivity : Activity() {
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
             // Keep the WebView renderer at foreground priority while media is playing in background.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                WebView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, false)
+                webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, false)
             }
         }
         root.addView(webView, FrameLayout.LayoutParams(
@@ -287,38 +288,57 @@ class MainActivity : Activity() {
      * Hides known YouTube ad placements in the page UI. This complements network
      * filtering; it cannot guarantee removal of ads stitched into video streams.
      */
+    /**
+     * Applies lightweight cosmetic filters to YouTube placements. Network rules are
+     * handled separately by AdBlockEngine; stream-delivered ads cannot be guaranteed.
+     */
     private fun applyAdBlockCosmetics(url: String) {
         val host = Uri.parse(url).host.orEmpty().lowercase()
         if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
 
         val script = """
             (function() {
-              if (window.__myoutubeAdBlockInstalled) return;
-              window.__myoutubeAdBlockInstalled = true;
+              var styleId = 'myoutube-adblock-style';
               var css = [
                 '.video-ads', '.ytp-ad-module', '.ytp-ad-overlay-container',
                 '.ytp-ad-overlay-slot', '.ytp-ad-player-overlay', '.ytp-ad-image-overlay',
-                '.ytp-ad-text-overlay', '.ytp-ad-skip-button-container', '#player-ads',
+                '.ytp-ad-text-overlay', '.ytp-ad-preview-container',
+                '.ytp-ad-message-container', '.ytp-ad-action-interstitial',
+                '.ytp-ad-player-overlay-instream-info', '#player-ads', '#masthead-ad',
                 'ytd-display-ad-renderer', 'ytd-promoted-sparkles-web-renderer',
-                'ytd-ad-slot-renderer', 'ytd-in-feed-ad-layout-renderer',
-                'ytd-banner-promo-renderer', 'ytd-mealbar-promo-renderer',
-                'ytd-statement-banner-renderer', 'ytm-promoted-sparkles-web-renderer',
-                'ytm-companion-slot', 'ytm-ad', 'ytm-promoted-video-renderer',
+                'ytd-promoted-video-renderer', 'ytd-ad-slot-renderer',
+                'ytd-in-feed-ad-layout-renderer', 'ytd-companion-slot-renderer',
+                'ytd-action-companion-ad-renderer', 'ytd-banner-promo-renderer',
+                'ytd-mealbar-promo-renderer', 'ytd-statement-banner-renderer',
+                'ytm-promoted-sparkles-web-renderer', 'ytm-companion-slot',
+                'ytm-companion-ad-renderer', 'ytm-ad', 'ytm-promoted-video-renderer',
                 'ytm-promoted-sparkles-text-search-renderer'
-              ].join(',') + '{display:none!important;visibility:hidden!important;max-height:0!important}';
+              ].join(',') + '{display:none!important;visibility:hidden!important;max-height:0!important;min-height:0!important}';
+
               function installStyle() {
-                var style = document.getElementById('myoutube-adblock-style');
+                var root = document.head || document.documentElement;
+                if (!root) return;
+                var style = document.getElementById(styleId);
                 if (!style) {
                   style = document.createElement('style');
-                  style.id = 'myoutube-adblock-style';
-                  (document.head || document.documentElement).appendChild(style);
+                  style.id = styleId;
+                  root.appendChild(style);
                 }
                 if (style.textContent !== css) style.textContent = css;
               }
+
               installStyle();
-              new MutationObserver(function() {
-                if (!document.getElementById('myoutube-adblock-style')) installStyle();
-              }).observe(document.documentElement, { childList: true, subtree: true });
+              if (!window.__myoutubeAdBlockObserver && document.documentElement) {
+                window.__myoutubeAdBlockObserver = new MutationObserver(function() {
+                  if (!document.getElementById(styleId)) installStyle();
+                });
+                window.__myoutubeAdBlockObserver.observe(document.documentElement, {
+                  childList: true,
+                  subtree: true
+                });
+              }
+              window.addEventListener('yt-navigate-finish', installStyle, true);
+              window.addEventListener('yt-page-data-updated', installStyle, true);
             })();
         """.trimIndent()
         webView.evaluateJavascript(script, null)
