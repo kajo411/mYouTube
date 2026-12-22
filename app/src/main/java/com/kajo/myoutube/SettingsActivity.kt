@@ -64,20 +64,20 @@ class SettingsActivity : Activity() {
 
         content.addView(glassCard(toggle(
             "AdBlock untuk YouTube",
-            "Menggunakan filter list AdGuard untuk memblokir request iklan dan pelacak. Iklan yang menyatu dengan aliran video mungkin tetap muncul.",
+            "Memblokir sejumlah domain iklan dan elemen promosi di halaman. Iklan yang menyatu dengan aliran video mungkin tetap muncul.",
             "adblock_enabled", true
         )))
-        content.addView(toggle(
+        content.addView(glassCard(toggle(
             "Paksa mode gelap",
             "Terapkan tampilan gelap pada halaman YouTube dan situs yang dibuka.",
             "force_dark", true
         )))
-        content.addView(toggle(
+        content.addView(glassCard(toggle(
             "Background playback",
             "Pertahankan sesi media aktif saat aplikasi diminimalkan. YouTube dan batasan Android tetap dapat memengaruhi pemutaran.",
             "background_playback", true
         )))
-        content.addView(toggle(
+        content.addView(glassCard(toggle(
             "Floating window (PiP)",
             "Izinkan YouTube ditampilkan dalam jendela kecil saat kamu mengaktifkannya.",
             "pip_enabled", true
@@ -93,8 +93,8 @@ class SettingsActivity : Activity() {
                     finish()
                 }
             }
-        })
-        content.addView(Button(this).apply {
+        }))
+        content.addView(glassCard(Button(this).apply {
             text = "Kembali ke browser"
             NativeUi.styleButton(this)
             setOnClickListener { finish() }
