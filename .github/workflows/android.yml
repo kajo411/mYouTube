@@ -49,7 +49,7 @@ jobs:
         id: version
         shell: bash
         run: |
-          VERSION="2.00""
+          VERSION="2.00"
           TAG_VERSION="${VERSION// /-}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag_version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
