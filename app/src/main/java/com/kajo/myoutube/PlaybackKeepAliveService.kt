@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
@@ -36,6 +37,7 @@ class PlaybackKeepAliveService : Service() {
     private var artist = "mYouTube"
     private var durationMs = 0L
     private var isPlaying = true
+    private var playbackWakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -83,6 +85,7 @@ class PlaybackKeepAliveService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                releasePlaybackWakeLock()
                 if (::mediaSession.isInitialized) {
                     mediaSession.isActive = false
                     mediaSession.release()
@@ -94,6 +97,7 @@ class PlaybackKeepAliveService : Service() {
             }
             ACTION_STATE -> {
                 isPlaying = intent.getBooleanExtra(EXTRA_PLAYING, isPlaying)
+                if (isPlaying) acquirePlaybackWakeLock() else releasePlaybackWakeLock()
                 publishPlaybackState()
                 publishNotification()
             }
@@ -106,11 +110,28 @@ class PlaybackKeepAliveService : Service() {
             }
             ACTION_START, null -> {
                 isPlaying = true
+                acquirePlaybackWakeLock()
                 publishPlaybackState()
                 publishNotification()
             }
         }
         return START_NOT_STICKY
+    }
+
+    private fun acquirePlaybackWakeLock() {
+        if (playbackWakeLock?.isHeld == true) return
+        val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+        playbackWakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mYouTube:Playback").apply {
+            setReferenceCounted(false)
+            acquire()
+        }
+    }
+
+    private fun releasePlaybackWakeLock() {
+        playbackWakeLock?.let { lock ->
+            if (lock.isHeld) lock.release()
+        }
+        playbackWakeLock = null
     }
 
     private fun publishMetadata() {
@@ -191,6 +212,7 @@ class PlaybackKeepAliveService : Service() {
     }
 
     override fun onDestroy() {
+        releasePlaybackWakeLock()
         if (::mediaSession.isInitialized) {
             mediaSession.isActive = false
             mediaSession.release()
