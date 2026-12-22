@@ -152,30 +152,25 @@ class PlaybackKeepAliveService : Service() {
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, CHANNEL_ID)
-        } else {
-            Notification.Builder(this)
-        }
-        val notification = builder
+        val notification = androidx.core.app.NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(title)
             .setContentText(artist)
             .setContentIntent(openApp)
             .setOngoing(isPlaying)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setCategory(Notification.CATEGORY_TRANSPORT)
+            .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(androidx.core.app.NotificationCompat.CATEGORY_TRANSPORT)
             .setStyle(
-                Notification.MediaStyle()
+                androidx.media.app.NotificationCompat.MediaStyle()
                     .setMediaSession(mediaSession.sessionToken)
                     .setShowActionsInCompactView(0)
             )
             .addAction(
-                Notification.Action.Builder(
+                androidx.core.app.NotificationCompat.Action(
                     if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
                     if (isPlaying) "Pause" else "Play",
                     createMediaActionPendingIntent(if (isPlaying) ACTION_MEDIA_PAUSE else ACTION_MEDIA_PLAY)
-                ).build()
+                )
             )
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
