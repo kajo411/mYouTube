@@ -63,7 +63,7 @@ jobs:
           set -euo pipefail
           if [ -z "$SIGNING_KEYSTORE_BASE64" ] || [ -z "$SIGNING_STORE_PASSWORD" ] || [ -z "$SIGNING_KEY_ALIAS" ] || [ -z "$SIGNING_KEY_PASSWORD" ]; then
             echo "signing_ready=false" >> "$GITHUB_OUTPUT"
-            echo "Permanent signing secrets are not configured; publishing this Beta with the CI debug key."
+            echo "Permanent signing secrets are not configured; publishing this RC with the CI debug key."
             exit 0
           fi
           KEYSTORE_PATH="$RUNNER_TEMP/myoutube-release.jks"
@@ -145,10 +145,10 @@ jobs:
 
             **Installation note:** If an earlier mYouTube test build is installed, uninstall it before installing this RC. Test builds may use different signing certificates, so Android may reject an in-place update.
 
-This is a Release Candidate. Please test this APK on your device before it is considered Stable.
+            This is a Release Candidate. Please test this APK on your device before it is considered Stable.
           files: ${{ steps.name_apk.outputs.apk_path }}
           fail_on_unmatched_files: true
-      - name: Send Beta APK to Telegram
+      - name: Send Release Candidate APK to Telegram
         if: ${{ github.event_name != 'pull_request' }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
