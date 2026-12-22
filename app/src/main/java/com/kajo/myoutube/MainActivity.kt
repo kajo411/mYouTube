@@ -19,7 +19,6 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
-import android.webkit.JavascriptInterface
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -254,7 +253,7 @@ class MainActivity : Activity() {
         webView.settings.javaScriptEnabled = true
         installBackgroundPlaybackDocumentStartScript()
         webView.settings.mediaPlaybackRequiresUserGesture = !settingsPrefs.getBoolean("background_playback", true)
-        webView.addJavascriptInterface(PlaybackBridge(), "MyoutubePlayback")
+        installNativeMessageBridge()
         // Use Android's default sans-serif as the WebView generic font fallback.
         webView.settings.setStandardFontFamily("sans-serif")
         webView.settings.setSansSerifFontFamily("sans-serif")
@@ -466,20 +465,26 @@ class MainActivity : Activity() {
             (function() {
               if (window.__myoutubePlaybackHooks) return;
               window.__myoutubePlaybackHooks = true;
+              function send(type, video) {
+                try {
+                  if (!window.MyoutubeNative || typeof window.MyoutubeNative.postMessage !== 'function') return;
+                  var payload = {type:type};
+                  if (type === 'play' && video) {
+                    payload.title = document.querySelector('h1')?.textContent || document.title || 'YouTube';
+                    payload.artist = document.querySelector('#owner-name a, ytm-slim-owner-renderer a, .ytp-title-link')?.textContent || 'YouTube';
+                    payload.durationMs = Number.isFinite(video.duration) ? video.duration * 1000 : 0;
+                  }
+                  window.MyoutubeNative.postMessage(JSON.stringify(payload));
+                } catch (_) {}
+              }
               document.addEventListener('play', function(e) {
-                if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
-                  window.MyoutubePlayback.onPlay();
-                }
+                if (e.target && e.target.tagName === 'VIDEO') send('play', e.target);
               }, true);
               document.addEventListener('pause', function(e) {
-                if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
-                  window.MyoutubePlayback.onPause();
-                }
+                if (e.target && e.target.tagName === 'VIDEO') send('pause', e.target);
               }, true);
               document.addEventListener('ended', function(e) {
-                if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
-                  window.MyoutubePlayback.onPause();
-                }
+                if (e.target && e.target.tagName === 'VIDEO') send('pause', e.target);
               }, true);
             })();
         """.trimIndent()
@@ -629,49 +634,65 @@ class MainActivity : Activity() {
         }
     }
 
-    inner class PlaybackBridge {
-        @JavascriptInterface fun onMetadata(title: String?, artist: String?, durationMs: Double) {
-            runOnUiThread {
-                if (!settingsPrefs.getBoolean("background_playback", true)) return@runOnUiThread
-                updateMediaSessionMetadata(
-                    title?.takeIf { it.isNotBlank() } ?: "YouTube",
-                    artist?.takeIf { it.isNotBlank() } ?: "mYouTube",
-                    durationMs.toLong()
-                )
-            }
+    /**
+     * Exposes a narrowly scoped, main-frame-only message channel to YouTube.
+     * Unlike addJavascriptInterface, WebMessageListener provides origin and frame metadata.
+     */
+    private fun installNativeMessageBridge() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            android.util.Log.e("mYouTube", "Secure WebMessageListener is unavailable; native playback bridge disabled")
+            return
         }
-        @JavascriptInterface fun onPlay() {
-            runOnUiThread {
-                if (!settingsPrefs.getBoolean("background_playback", true)) return@runOnUiThread
-                videoIsPlaying = true
-                startPlaybackKeepAlive()
-                webView.evaluateJavascript(
-                    "(function(){var v=document.querySelector('video');var t=document.querySelector('h1')?.textContent||document.title||'YouTube';var c=document.querySelector('#owner-name a, ytm-slim-owner-renderer a, .ytp-title-link')?.textContent||'YouTube';MyoutubePlayback.onMetadata(t,c,v&&isFinite(v.duration)?v.duration*1000:0);})()",
-                    null
-                )
-                updatePipParamsFromVideo()
-            }
-        }
-        @JavascriptInterface fun onPause() {
-            runOnUiThread {
-                if (activityInBackground && settingsPrefs.getBoolean("background_playback", true)) {
-                    startPlaybackKeepAlive()
-                    webView.postDelayed({
-                        if (activityInBackground && settingsPrefs.getBoolean("background_playback", true)) {
-                            webView.evaluateJavascript(
-                                "(function(){var v=document.querySelector('video');if(v&&v.paused&&!v.ended){var p=v.play();if(p&&p.catch)p.catch(function(){});}})()",
-                                null
+        WebViewCompat.addWebMessageListener(
+            webView,
+            "MyoutubeNative",
+            setOf("https://youtube.com", "https://*.youtube.com"),
+            object : WebViewCompat.WebMessageListener {
+                override fun onPostMessage(
+                    view: WebView,
+                    message: androidx.webkit.WebMessageCompat,
+                    sourceOrigin: Uri,
+                    isMainFrame: Boolean,
+                    replyProxy: androidx.webkit.JavaScriptReplyProxy
+                ) {
+                    val host = sourceOrigin.host.orEmpty().lowercase()
+                    if (!isMainFrame || sourceOrigin.scheme != "https" ||
+                        (host != "youtube.com" && !host.endsWith(".youtube.com"))
+                    ) return
+                    val payload = runCatching { org.json.JSONObject(message.data ?: return) }.getOrNull() ?: return
+                    when (payload.optString("type")) {
+                        "play" -> {
+                            if (!settingsPrefs.getBoolean("background_playback", true)) return
+                            videoIsPlaying = true
+                            updateMediaSessionMetadata(
+                                payload.optString("title").takeIf { it.isNotBlank() } ?: "YouTube",
+                                payload.optString("artist").takeIf { it.isNotBlank() } ?: "YouTube",
+                                payload.optDouble("durationMs", 0.0).toLong().coerceAtLeast(0L)
                             )
+                            startPlaybackKeepAlive()
+                            updatePipParamsFromVideo()
                         }
-                    }, 450L)
-                } else {
-                    videoIsPlaying = false
-                    // Keep the paused media session available so the notification can resume playback.
-                    updateMediaPlaybackState(false)
+                        "pause" -> {
+                            if (activityInBackground && settingsPrefs.getBoolean("background_playback", true)) {
+                                startPlaybackKeepAlive()
+                                webView.postDelayed({
+                                    if (activityInBackground && settingsPrefs.getBoolean("background_playback", true)) {
+                                        webView.evaluateJavascript(
+                                            "(function(){var v=document.querySelector('video');if(v&&v.paused&&!v.ended){var p=v.play();if(p&&p.catch)p.catch(function(){});}})()",
+                                            null
+                                        )
+                                    }
+                                }, 450L)
+                            } else {
+                                videoIsPlaying = false
+                                updateMediaPlaybackState(false)
+                            }
+                            updatePipParamsFromVideo()
+                        }
+                    }
                 }
-                updatePipParamsFromVideo()
             }
-        }
+        )
     }
 
     private fun startPlaybackKeepAlive() {
