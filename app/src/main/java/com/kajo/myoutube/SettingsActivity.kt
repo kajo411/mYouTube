@@ -1,262 +1,148 @@
 package com.kajo.myoutube
 
 import android.app.Activity
-import android.content.Intent
-import android.graphics.BitmapFactory
-import android.net.Uri
 import android.os.Bundle
-import android.provider.OpenableColumns
-import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
 import android.widget.Button
-import android.widget.EditText
-import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import java.io.File
-import java.io.FileOutputStream
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.View
+import android.widget.Switch
+import android.widget.FrameLayout
+import android.widget.ScrollView
+import com.example.liquidglass.GlassMaterial
+import com.example.liquidglass.LiquidGlassView
 
 class SettingsActivity : Activity() {
-    private lateinit var browserName: EditText
-    private lateinit var packName: EditText
-    private lateinit var preview: LinearLayout
-    private lateinit var status: TextView
-    private val prefs by lazy { getSharedPreferences("personalization", MODE_PRIVATE) }
-    private val pickerRequest = 4102
-    private val exportRequest = 4103
+    private val prefs by lazy { getSharedPreferences("myoutube_settings", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        buildScreen()
-        loadSettings()
-        refreshPreview()
-    }
+        val root = FrameLayout(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(28, 32, 48), Color.rgb(8, 10, 16), Color.rgb(18, 32, 38))
+            )
+        }
+        val glass = LiquidGlassView(this).apply {
+            material = GlassMaterial.REGULAR
+            cornerRadius = 30f * resources.displayMetrics.density
+            blurAmount = 0.13f
+            saturation = 150f
+            aberrationIntensity = 1.0f
+            dispersionStrength = 0.07f
+            bevelWidth = 22f
+            refractionHeight = 16f
+            enableAdaptiveTint = true
+            enableSensorHighlight = true
+            enableDynamicBackground = true
+            glassTint = 0x20FFFFFF
+            setBackgroundColor(Color.TRANSPARENT)
+            clipToPadding = false
+        }
 
-    private fun buildScreen() {
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setPadding(0, 0, 0, 0)
+        }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val inset = (20 * resources.displayMetrics.density).toInt()
-            setPadding(inset, inset, inset, (24 * resources.displayMetrics.density).toInt())
-            setBackgroundColor(NativeUi.surfaceContainer(this@SettingsActivity))
+            setPadding(inset, inset, inset, inset)
+            setBackgroundColor(Color.TRANSPARENT)
         }
         content.addView(TextView(this).apply {
-            text = "Personalization"
+            text = "Pengaturan"
             textSize = 24f
+            setTextColor(Color.WHITE)
             setPadding(0, 0, 0, 16)
         })
-        content.addView(TextView(this).apply { text = "Nama browser" })
-        browserName = EditText(this).apply {
-            hint = "Contoh: Kajo Browser"
-            setSingleLine(true)
-        }
-        content.addView(browserName)
-        content.addView(TextView(this).apply {
-            text = "Nama icon pack"
-            setPadding(0, 16, 0, 0)
-        })
-        packName = EditText(this).apply {
-            hint = "Contoh: Minimal Kajo"
-            setSingleLine(true)
-        }
-        content.addView(packName)
-        content.addView(TextView(this).apply {
-            text = "Toolbar: back.png, reload.png, home.png, settings.png. Untuk ikon aplikasi asli, gunakan launcher.png lalu ekspor untuk proses build APK baru."
-            textSize = 13f
-            setPadding(0, 8, 0, 8)
-        })
+
+        content.addView(toggle(
+            "AdBlock untuk YouTube",
+            "Menggunakan filter list AdGuard untuk memblokir request iklan dan pelacak. Iklan yang menyatu dengan aliran video mungkin tetap muncul.",
+            "adblock_enabled", true
+        ))
+        content.addView(toggle(
+            "Paksa mode gelap",
+            "Terapkan tampilan gelap pada halaman YouTube dan situs yang dibuka.",
+            "force_dark", true
+        ))
+        content.addView(toggle(
+            "Background playback",
+            "Pertahankan sesi media aktif saat aplikasi diminimalkan. YouTube dan batasan Android tetap dapat memengaruhi pemutaran.",
+            "background_playback", true
+        ))
+        content.addView(toggle(
+            "Floating window (PiP)",
+            "Izinkan YouTube ditampilkan dalam jendela kecil saat kamu mengaktifkannya.",
+            "pip_enabled", true
+        ))
         content.addView(Button(this).apply {
-            text = "Upload beberapa PNG"
-            setOnClickListener { openPngPicker() }
-        })
-        status = TextView(this).apply {
-            textSize = 13f
-            setPadding(0, 8, 0, 8)
-        }
-        content.addView(Button(this).apply {
-            text = "Ekspor launcher.png untuk build APK"
-            setOnClickListener { exportLauncherPng() }
-        })
-        content.addView(status)
-        content.addView(TextView(this).apply {
-            text = "Preview ikon"
-            textSize = 18f
-            setPadding(0, 12, 0, 8)
-        })
-        preview = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        content.addView(preview)
-        content.addView(Button(this).apply {
-            text = "Simpan dan terapkan"
-            setOnClickListener { saveSettings() }
+            text = "Mulai floating window"
+            NativeUi.styleButton(this)
+            setOnClickListener {
+                if (!prefs.getBoolean("pip_enabled", true)) {
+                    Toast.makeText(this@SettingsActivity, "Aktifkan Floating window terlebih dahulu.", Toast.LENGTH_SHORT).show()
+                } else {
+                    prefs.edit().putBoolean("request_pip", true).apply()
+                    finish()
+                }
+            }
         })
         content.addView(Button(this).apply {
             text = "Kembali ke browser"
+            NativeUi.styleButton(this)
             setOnClickListener { finish() }
         })
         NativeUi.styleTree(content)
-        setContentView(ScrollView(this).apply {
-            setBackgroundColor(NativeUi.surface(this@SettingsActivity))
-            clipToPadding = false
-            addView(content)
+        scroll.addView(content)
+        glass.addView(scroll, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        root.addView(glass, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ).apply {
+            val margin = (16 * resources.displayMetrics.density).toInt()
+            setMargins(margin, margin, margin, margin)
         })
+        glass.backdropSource = root
+        setContentView(root)
     }
 
-    private fun loadSettings() {
-        browserName.setText(prefs.getString("browser_name", "mYouTube"))
-        packName.setText(prefs.getString("icon_pack", ""))
-    }
-
-    private fun saveSettings() {
-        val name = browserName.text.toString().trim().ifBlank { "mYouTube" }
-        val pack = safePackName(packName.text.toString())
-        prefs.edit().putString("browser_name", name).putString("icon_pack", pack).apply()
-        Toast.makeText(this, "Personalisasi disimpan", Toast.LENGTH_SHORT).show()
-        refreshPreview()
-    }
-
-    private fun exportLauncherPng() {
-        val pack = safePackName(packName.text.toString())
-        if (pack.isBlank()) {
-            packName.error = "Isi nama icon pack terlebih dahulu"
-            return
+    private fun toggle(title: String, description: String, key: String, defaultValue: Boolean): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val vertical = (10 * resources.displayMetrics.density).toInt()
+            setPadding(0, vertical, 0, vertical)
         }
-        val iconFile = File(filesDir, "iconpacks/$pack/launcher.png")
-        if (!iconFile.isFile) {
-            Toast.makeText(this, "Upload PNG dengan nama launcher.png terlebih dahulu.", Toast.LENGTH_LONG).show()
-            return
-        }
-        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "image/png"
-            putExtra(Intent.EXTRA_TITLE, "launcher.png")
-        }
-        startActivityForResult(intent, exportRequest)
-    }
-
-    private fun openPngPicker() {
-        val pack = safePackName(packName.text.toString())
-        if (pack.isBlank()) {
-            packName.error = "Isi nama icon pack terlebih dahulu"
-            return
-        }
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "image/png"
-            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-        }
-        startActivityForResult(intent, pickerRequest)
-    }
-
-    @Deprecated("Deprecated by Android; retained for broad platform compatibility")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == exportRequest && resultCode == RESULT_OK) {
-            val destination = data?.data ?: return
-            val pack = safePackName(packName.text.toString())
-            val iconFile = File(filesDir, "iconpacks/$pack/launcher.png")
-            try {
-                contentResolver.openOutputStream(destination)?.use { output ->
-                    iconFile.inputStream().use { input -> input.copyTo(output) }
-                } ?: throw IllegalStateException("Tidak bisa membuka lokasi tujuan")
-                Toast.makeText(this, "launcher.png berhasil diekspor. Kirim file ini untuk dibuatkan APK baru.", Toast.LENGTH_LONG).show()
-            } catch (error: Exception) {
-                Toast.makeText(this, "Gagal mengekspor PNG: ${error.message}", Toast.LENGTH_LONG).show()
+        row.addView(Switch(this).apply {
+            text = title
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            val states = arrayOf(
+                intArrayOf(android.R.attr.state_checked),
+                intArrayOf()
+            )
+            thumbTintList = ColorStateList(states, intArrayOf(Color.WHITE, Color.rgb(190, 190, 190)))
+            trackTintList = ColorStateList(states, intArrayOf(Color.rgb(190, 170, 255), Color.rgb(75, 75, 75)))
+            isChecked = prefs.getBoolean(key, defaultValue)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean(key, checked).apply()
             }
-            return
-        }
-        if (requestCode != pickerRequest || resultCode != RESULT_OK || data == null) return
-        val selected = mutableListOf<Uri>()
-        data.clipData?.let { clip ->
-            for (i in 0 until clip.itemCount) selected.add(clip.getItemAt(i).uri)
-        } ?: data.data?.let { selected.add(it) }
-        if (selected.isEmpty()) return
-        val pack = safePackName(packName.text.toString())
-        val folder = File(filesDir, "iconpacks/$pack").apply { mkdirs() }
-        var imported = 0
-        selected.forEach { uri -> if (copyValidatedPng(uri, folder)) imported++ }
-        status.text = imported.toString() + " dari " + selected.size + " PNG berhasil diimpor."
-        refreshPreview()
+        })
+        row.addView(TextView(this).apply {
+            text = description
+            textSize = 13f
+            setTextColor(Color.rgb(205, 207, 216))
+            setPadding(0, 4, 0, 0)
+        })
+        return row
     }
-
-    private fun copyValidatedPng(uri: Uri, folder: File): Boolean {
-        val mime = contentResolver.getType(uri)
-        if (mime != null && mime != "image/png") return false
-        val displayName = queryDisplayName(uri) ?: "icon.png"
-        val safeName = displayName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
-        if (!safeName.lowercase().endsWith(".png")) return false
-        val target = File(folder, safeName)
-        return try {
-            contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(target).use { output -> input.copyTo(output) }
-            } ?: return false
-            if (target.length() > 2 * 1024 * 1024) {
-                target.delete()
-                return false
-            }
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(target.absolutePath, bounds)
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0 ||
-                bounds.outWidth > 1024 || bounds.outHeight > 1024) {
-                target.delete()
-                return false
-            }
-            true
-        } catch (_: Exception) {
-            target.delete()
-            false
-        }
-    }
-
-    private fun queryDisplayName(uri: Uri): String? {
-        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (index >= 0) return cursor.getString(index)
-                }
-            }
-        return null
-    }
-
-    private fun refreshPreview() {
-        preview.removeAllViews()
-        val pack = safePackName(packName.text.toString())
-        val folder = File(filesDir, "iconpacks/$pack")
-        val files = folder.listFiles { file -> file.isFile && file.extension.equals("png", true) }
-            ?.sortedBy { it.name.lowercase() }.orEmpty()
-        if (files.isEmpty()) {
-            preview.addView(TextView(this).apply { text = "Belum ada ikon PNG di pack ini." })
-            return
-        }
-        files.forEach { file ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 6, 0, 6)
-            }
-            val image = ImageView(this).apply {
-                setImageBitmap(BitmapFactory.decodeFile(file.absolutePath))
-                adjustViewBounds = true
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }
-            row.addView(image, LinearLayout.LayoutParams(48, 48))
-            row.addView(TextView(this).apply {
-                text = file.name
-                setPadding(12, 0, 0, 0)
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(Button(this).apply {
-                text = "Hapus"
-                setOnClickListener {
-                    file.delete()
-                    refreshPreview()
-                }
-            })
-            preview.addView(row)
-        }
-    }
-
-    private fun safePackName(value: String): String =
-        value.trim().replace(Regex("[^A-Za-z0-9_-]"), "_").take(40)
 }

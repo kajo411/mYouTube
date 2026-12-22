@@ -2,10 +2,6 @@ package com.kajo.myoutube
 
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.drawable.BitmapDrawable
-import java.io.File
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -16,6 +12,7 @@ import android.view.Gravity
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -25,8 +22,21 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.FrameLayout
+import com.example.liquidglass.GlassMaterial
+import com.example.liquidglass.LiquidGlassView
 import android.app.Activity
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.pm.ServiceInfo
+import android.app.PictureInPictureParams
+import android.os.Build
+import android.util.Rational
 import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import com.kajo.myoutube.browser.DomainGuard
 import com.kajo.myoutube.browser.WindowGuard
 import com.kajo.myoutube.adblock.AdBlockEngine
@@ -34,8 +44,9 @@ import com.kajo.myoutube.adblock.AdBlockEngine
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var offlinePanel: LinearLayout
+    private val settingsPrefs by lazy { getSharedPreferences("myoutube_settings", MODE_PRIVATE) }
     private val homeUrl = "https://m.youtube.com/"
-    private val toolbarButtons = mutableMapOf<String, ImageButton>()
+    @Volatile private var videoIsPlaying = false
     private val statusBarHandler = Handler(Looper.getMainLooper())
     private val statusBarCheck = object : Runnable {
         override fun run() {
@@ -46,6 +57,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Start with an opaque native surface before the webpage provides its own color.
+        window.statusBarColor = Color.BLACK
+        setStatusBarDarkIcons(false)
         buildUi()
         configureWebView()
         if (savedInstanceState == null) loadHome() else webView.restoreState(savedInstanceState)
@@ -54,17 +68,17 @@ class MainActivity : Activity() {
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(NativeUi.surface(this@MainActivity))
-            val inset = (8 * resources.displayMetrics.density).toInt()
-            setPadding(inset, inset, inset, inset)
+            setBackgroundColor(Color.BLACK)
+            val verticalInset = (4 * resources.displayMetrics.density).toInt()
+            setPadding(0, verticalInset, 0, verticalInset)
         }
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            val inset = (4 * resources.displayMetrics.density).toInt()
-            setPadding(inset, inset, inset, inset)
-            setBackgroundColor(NativeUi.surfaceContainer(this@MainActivity))
-            elevation = 2 * resources.displayMetrics.density
+            val verticalInset = (2 * resources.displayMetrics.density).toInt()
+            setPadding(0, verticalInset, 0, verticalInset)
+            setBackgroundColor(Color.TRANSPARENT)
+            elevation = 0f
         }
         fun action(key: String, iconRes: Int, description: String, callback: () -> Unit) {
             val button = ImageButton(this).apply {
@@ -83,9 +97,8 @@ class MainActivity : Activity() {
                 setPadding(0, 0, 0, 0)
                 setOnClickListener { callback() }
             }
-            toolbarButtons[key] = button
             toolbar.addView(button, LinearLayout.LayoutParams(
-                0, (56 * resources.displayMetrics.density).toInt(), 1f
+                0, (48 * resources.displayMetrics.density).toInt(), 1f
             ))
         }
         action("back", R.drawable.ic_arrow_back, "Kembali") {
@@ -95,6 +108,26 @@ class MainActivity : Activity() {
         action("home", R.drawable.ic_home, "Beranda") { loadHome() }
         action("settings", R.drawable.ic_settings, "Setelan") {
             startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        val glassToolbar = LiquidGlassView(this).apply {
+            material = GlassMaterial.REGULAR
+            cornerRadius = 28f * resources.displayMetrics.density
+            blurAmount = 0.11f
+            saturation = 148f
+            aberrationIntensity = 1.1f
+            dispersionStrength = 0.06f
+            bevelWidth = 18f
+            refractionHeight = 14f
+            enableAdaptiveTint = true
+            enableSensorHighlight = true
+            enableDynamicBackground = true
+            glassTint = 0x20FFFFFF
+            setBackgroundColor(Color.TRANSPARENT)
+            clipChildren = false
+            addView(toolbar, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            ))
         }
         webView = WebView(this)
         root.addView(webView, LinearLayout.LayoutParams(
@@ -125,43 +158,46 @@ class MainActivity : Activity() {
         ))
 
         // Keep the navigation toolbar anchored at the bottom, below the WebView.
-        root.addView(toolbar, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = (8 * resources.displayMetrics.density).toInt() })
+        root.addView(glassToolbar, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            (64 * resources.displayMetrics.density).toInt()
+        ).apply {
+            leftMargin = (12 * resources.displayMetrics.density).toInt()
+            rightMargin = (12 * resources.displayMetrics.density).toInt()
+            topMargin = (8 * resources.displayMetrics.density).toInt()
+        })
         setContentView(root)
+        // The WebView is a bounded hardware-backed backdrop. The root is an
+        // ancestor source, so the glass bar samples the live YouTube page behind it.
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        glassToolbar.backdropSource = root
     }
 
     override fun onResume() {
         super.onResume()
         statusBarHandler.removeCallbacks(statusBarCheck)
         statusBarHandler.post(statusBarCheck)
-        applyCustomToolbarIcons()
         updateStatusBarIconContrast()
-    }
-
-    private fun applyCustomToolbarIcons() {
-        val prefs = getSharedPreferences("personalization", MODE_PRIVATE)
-        val pack = prefs.getString("icon_pack", "")?.takeIf { it.isNotBlank() } ?: return
-        val folder = File(filesDir, "iconpacks/$pack")
-        val density = resources.displayMetrics.density
-        toolbarButtons.forEach { (key, button) ->
-            val iconFile = File(folder, "$key.png")
-            if (!iconFile.isFile) return@forEach
-            val bitmap = BitmapFactory.decodeFile(iconFile.absolutePath) ?: return@forEach
-            val size = (22 * density).toInt()
-            val scaled = Bitmap.createScaledBitmap(bitmap, size, size, true)
-            val drawable = BitmapDrawable(resources, scaled).apply {
-                setBounds(0, 0, size, size)
+        if (::webView.isInitialized) {
+            applyPlaybackAndDarkSettings()
+            if (settingsPrefs.getBoolean("request_pip", false)) {
+                settingsPrefs.edit().putBoolean("request_pip", false).apply()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    settingsPrefs.getBoolean("pip_enabled", true)
+                ) {
+                    enterPipWithDetectedVideo()
+                }
             }
-            button.setImageDrawable(drawable)
-            button.imageTintList = null
         }
     }
+
 
     private fun configureWebView() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
         webView.settings.javaScriptEnabled = true
+        webView.settings.mediaPlaybackRequiresUserGesture = !settingsPrefs.getBoolean("background_playback", true)
+        webView.addJavascriptInterface(PlaybackBridge(), "MyoutubePlayback")
         // Use Android's default sans-serif as the WebView generic font fallback.
         webView.settings.setStandardFontFamily("sans-serif")
         webView.settings.setSansSerifFontFamily("sans-serif")
@@ -174,27 +210,44 @@ class MainActivity : Activity() {
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
-                return if (AdBlockEngine.shouldBlock(request.url.toString())) AdBlockEngine.emptyResponse() else null
+                // Only filter network subresources. Never block a page navigation,
+                // which keeps YouTube navigation and sign-in flows unaffected.
+                return if (
+                    settingsPrefs.getBoolean("adblock_enabled", true) &&
+                    !request.isForMainFrame &&
+                    AdBlockEngine.shouldBlock(request.url.toString())
+                ) {
+                    AdBlockEngine.emptyResponse()
+                } else {
+                    null
+                }
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
+                if (uri.scheme != "https") return true
                 val host = uri.host ?: return true
                 if (DomainGuard.isGoogleSignIn(host)) {
                     openExternalSignIn(uri)
                     return true
                 }
-                return !DomainGuard.isAllowed(host) || uri.scheme != "https"
+                return !DomainGuard.isAllowed(host)
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 offlinePanel.visibility = View.GONE
                 webView.visibility = View.VISIBLE
+                if (settingsPrefs.getBoolean("adblock_enabled", true)) {
+                }
                 updateStatusBarIconContrast()
             }
 
             override fun onPageFinished(view: WebView, url: String) {
                 applySystemFontToWebPage(url)
+                applyForcedDarkToPage(url)
+                applyAdBlockCosmetics(url)
+                installPlaybackLifecycleHooks(url)
+                updatePipParamsFromVideo()
                 updateStatusBarIconContrast()
             }
 
@@ -210,6 +263,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Unduhan dinonaktifkan di mode kiosk.", Toast.LENGTH_SHORT).show()
         }
         WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, true)
+        applyPlaybackAndDarkSettings()
         webView.setOnCreateContextMenuListener { menu, _, _ -> menu.clear() }
         WindowGuard.disablePopups(webView)
         webView.setBackgroundColor(NativeUi.surface(this))
@@ -246,64 +300,183 @@ class MainActivity : Activity() {
     }
 
     /**
-     * Chooses only the status-bar icon contrast. The status-bar background is
-     * intentionally left untouched so the existing edge/background treatment remains intact.
+     * Hides known YouTube ad placements in the page UI. This complements network
+     * filtering; it cannot guarantee removal of ads stitched into video streams.
      */
-    private fun updateStatusBarIconContrast() {
-        if (!::webView.isInitialized || webView.visibility != View.VISIBLE) return
+    private fun applyAdBlockCosmetics(url: String) {
+        if (!settingsPrefs.getBoolean("adblock_enabled", true)) return
+        val host = Uri.parse(url).host.orEmpty().lowercase()
+        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
+
         val script = """
             (function() {
-              function parseColor(value) {
-                var m = value && value.match(/rgba?\(([^)]+)\)/);
-                if (!m) return null;
-                var p = m[1].split(',').map(function(v){ return parseFloat(v); });
-                if (p.length < 3) return null;
-                return { r:p[0], g:p[1], b:p[2], a:p.length > 3 ? p[3] : 1 };
+              if (window.__myoutubeAdBlockInstalled) return;
+              window.__myoutubeAdBlockInstalled = true;
+              var css = [
+                '.video-ads', '.ytp-ad-module', '.ytp-ad-overlay-container',
+                '.ytp-ad-overlay-slot', '#player-ads', 'ytd-display-ad-renderer',
+                'ytd-promoted-sparkles-web-renderer', 'ytd-ad-slot-renderer',
+                'ytd-in-feed-ad-layout-renderer', 'ytm-promoted-sparkles-web-renderer',
+                'ytm-companion-slot'
+              ].join(',') + '{display:none!important;visibility:hidden!important;max-height:0!important}';
+              function installStyle() {
+                if (document.getElementById('myoutube-adblock-style')) return;
+                var style = document.createElement('style');
+                style.id = 'myoutube-adblock-style';
+                style.textContent = css;
+                (document.head || document.documentElement).appendChild(style);
               }
-              function findOpaque(el) {
-                while (el) {
-                  var color = parseColor(getComputedStyle(el).backgroundColor);
-                  if (color && color.a > 0.55) return color;
-                  el = el.parentElement;
-                }
-                return null;
-              }
-              var target = document.elementFromPoint(Math.max(1, window.innerWidth / 2), 8) || document.body;
-              var color = findOpaque(target) || findOpaque(document.body);
-              var meta = document.querySelector('meta[name="theme-color"]');
-              if (!color && meta) {
-                var hex = meta.content.match(/^#([0-9a-f]{6})$/i);
-                if (hex) color = {
-                  r:parseInt(hex[1].slice(0,2),16),
-                  g:parseInt(hex[1].slice(2,4),16),
-                  b:parseInt(hex[1].slice(4,6),16), a:1
-                };
-              }
-              if (!color) color = {r:255,g:255,b:255,a:1};
-              var rgb = [color.r,color.g,color.b].map(function(v) {
-                return Math.max(0, Math.min(255, Math.round(v)));
+              installStyle();
+              new MutationObserver(installStyle).observe(document.documentElement, {
+                childList: true, subtree: true
               });
-              var linear = rgb.map(function(v) {
-                v = v / 255;
-                return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-              });
-              var luminance = 0.2126*linear[0] + 0.7152*linear[1] + 0.0722*linear[2];
-              return '#' + rgb.map(function(v){return v.toString(16).padStart(2,'0');}).join('') +
-                '|' + (luminance > 0.52 ? 'light' : 'dark');
             })();
         """.trimIndent()
-        webView.evaluateJavascript(script) { result ->
-            val value = result?.trim('"') ?: return@evaluateJavascript
-            val parts = value.split('|')
-            if (parts.size == 2) {
-                try {
-                    window.statusBarColor = Color.parseColor(parts[0])
-                    setStatusBarDarkIcons(parts[1] == "light")
-                } catch (_: IllegalArgumentException) {
-                    // Keep the last valid status-bar appearance if page color parsing fails.
+        webView.evaluateJavascript(script, null)
+    }
+
+    private fun installPlaybackLifecycleHooks(url: String) {
+        val host = Uri.parse(url).host.orEmpty().lowercase()
+        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
+        val enabled = settingsPrefs.getBoolean("background_playback", true)
+        val script = """
+            (function() {
+              if (window.__myoutubePlaybackHooks) return;
+              window.__myoutubePlaybackHooks = true;
+              document.addEventListener('play', function(e) {
+                if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
+                  window.MyoutubePlayback.onPlay();
                 }
+              }, true);
+              document.addEventListener('pause', function(e) {
+                if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
+                  window.MyoutubePlayback.onPause();
+                }
+              }, true);
+              document.addEventListener('ended', function(e) {
+                if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
+                  window.MyoutubePlayback.onPause();
+                }
+              }, true);
+            })();
+        """.trimIndent()
+        if (enabled) webView.evaluateJavascript(script, null)
+        else stopPlaybackKeepAlive()
+    }
+
+    inner class PlaybackBridge {
+        @JavascriptInterface fun onPlay() {
+            runOnUiThread {
+                if (!settingsPrefs.getBoolean("background_playback", true)) return@runOnUiThread
+                videoIsPlaying = true
+                startPlaybackKeepAlive()
+                updatePipParamsFromVideo()
             }
         }
+        @JavascriptInterface fun onPause() {
+            runOnUiThread {
+                videoIsPlaying = false
+                stopPlaybackKeepAlive()
+                updatePipParamsFromVideo()
+            }
+        }
+    }
+
+    private fun startPlaybackKeepAlive() {
+        val intent = Intent(this, PlaybackKeepAliveService::class.java)
+            .setAction(PlaybackKeepAliveService.ACTION_START)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent)
+            else startService(intent)
+        } catch (_: Exception) {
+            // Android may reject background service starts; foreground playback remains best effort.
+        }
+    }
+
+    private fun stopPlaybackKeepAlive() {
+        val intent = Intent(this, PlaybackKeepAliveService::class.java)
+            .setAction(PlaybackKeepAliveService.ACTION_STOP)
+        try { startService(intent) } catch (_: Exception) { stopService(intent) }
+    }
+
+    private fun updatePipParamsFromVideo() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !settingsPrefs.getBoolean("pip_enabled", true)) return
+        webView.evaluateJavascript(
+            "(function(){var v=document.querySelector('video');return v&&v.videoWidth>0&&v.videoHeight>0?(v.videoWidth+'/'+v.videoHeight):'16/9';})()"
+        ) { value ->
+            val ratioText = value?.trim()?.trim('"') ?: "16/9"
+            val parts = ratioText.split('/')
+            val width = parts.getOrNull(0)?.toIntOrNull() ?: 16
+            val height = parts.getOrNull(1)?.toIntOrNull() ?: 9
+            val ratio = (width.toFloat() / height.coerceAtLeast(1)).coerceIn(1f / 2.39f, 2.39f)
+            val builder = PictureInPictureParams.Builder()
+                .setAspectRatio(Rational((ratio * 1000).toInt().coerceAtLeast(1), 1000))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                builder.setSeamlessResizeEnabled(true)
+                builder.setAutoEnterEnabled(videoIsPlaying)
+            }
+            setPictureInPictureParams(builder.build())
+        }
+    }
+
+    private fun enterPipWithDetectedVideo() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        webView.evaluateJavascript(
+            "(function(){var v=document.querySelector('video');return v&&v.videoWidth>0&&v.videoHeight>0?(v.videoWidth+'/'+v.videoHeight):'16/9';})()"
+        ) { value ->
+            val parts = (value?.trim()?.trim('"') ?: "16/9").split('/')
+            val width = parts.getOrNull(0)?.toIntOrNull() ?: 16
+            val height = parts.getOrNull(1)?.toIntOrNull() ?: 9
+            val ratio = (width.toFloat() / height.coerceAtLeast(1)).coerceIn(1f / 2.39f, 2.39f)
+            val builder = PictureInPictureParams.Builder()
+                .setAspectRatio(Rational((ratio * 1000).toInt().coerceAtLeast(1), 1000))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setSeamlessResizeEnabled(true)
+            enterPictureInPictureMode(builder.build())
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
+            settingsPrefs.getBoolean("pip_enabled", true) && videoIsPlaying
+        ) enterPipWithDetectedVideo()
+    }
+
+    private fun applyPlaybackAndDarkSettings() {
+        webView.settings.mediaPlaybackRequiresUserGesture =
+            !settingsPrefs.getBoolean("background_playback", true)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
+            val mode = if (settingsPrefs.getBoolean("force_dark", true)) {
+                WebSettingsCompat.FORCE_DARK_ON
+            } else {
+                WebSettingsCompat.FORCE_DARK_OFF
+            }
+            WebSettingsCompat.setForceDark(webView.settings, mode)
+        }
+    }
+
+    private fun applyForcedDarkToPage(url: String) {
+        if (!settingsPrefs.getBoolean("force_dark", true)) return
+        val script = """
+            (function() {
+              var id = 'myoutube-color-scheme';
+              var style = document.getElementById(id);
+              if (!style) {
+                style = document.createElement('style');
+                style.id = id;
+                (document.head || document.documentElement).appendChild(style);
+              }
+              style.textContent = 'html { color-scheme: dark; }';
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script, null)
+    }
+
+    /** Keep the system status bar solid black with light icons. */
+    private fun updateStatusBarIconContrast() {
+        window.statusBarColor = Color.BLACK
+        setStatusBarDarkIcons(false)
     }
 
     private fun setStatusBarDarkIcons(useDarkIcons: Boolean) {
@@ -355,7 +528,7 @@ class MainActivity : Activity() {
         webView.visibility = View.GONE
         offlinePanel.visibility = View.VISIBLE
         // Match system icon contrast to the native offline surface.
-        setStatusBarDarkIcons(!NativeUi.isDark(this))
+        setStatusBarDarkIcons(false)
     }
 
     private fun hasInternet(): Boolean {
@@ -374,7 +547,13 @@ class MainActivity : Activity() {
         if (offlinePanel.visibility == View.VISIBLE) {
             offlinePanel.visibility = View.GONE
             webView.visibility = View.VISIBLE
-        } else if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
+        } else if (webView.canGoBack()) {
+            webView.goBack()
+        } else {
+            // Keep the WebView and its current YouTube page alive when leaving
+            // from the root page. The launcher can bring this same task back.
+            moveTaskToBack(true)
+        }
     }
 
     override fun onPause() {
