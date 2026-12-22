@@ -73,75 +73,27 @@ class MainActivity : Activity() {
     }
 
     private fun buildUi() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val density = resources.displayMetrics.density
+        val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
-            val verticalInset = (4 * resources.displayMetrics.density).toInt()
-            setPadding(0, verticalInset, 0, verticalInset)
-        }
-        val toolbar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            val verticalInset = (2 * resources.displayMetrics.density).toInt()
-            setPadding(0, verticalInset, 0, verticalInset)
-            setBackgroundColor(Color.TRANSPARENT)
-            elevation = 0f
-        }
-        fun action(key: String, iconRes: Int, description: String, callback: () -> Unit) {
-            val button = ImageButton(this).apply {
-                setImageResource(iconRes)
-                imageTintList = android.content.res.ColorStateList.valueOf(
-                    NativeUi.onSurface(this@MainActivity)
-                )
-                contentDescription = description
-                scaleType = android.widget.ImageView.ScaleType.CENTER
-                val selectable = android.util.TypedValue()
-                if (theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, selectable, true)) {
-                    setBackgroundResource(selectable.resourceId)
-                } else {
-                    setBackgroundColor(Color.TRANSPARENT)
-                }
-                setPadding(0, 0, 0, 0)
-                setOnClickListener { callback() }
-            }
-            toolbar.addView(button, LinearLayout.LayoutParams(
-                0, (48 * resources.displayMetrics.density).toInt(), 1f
-            ))
-        }
-        action("back", R.drawable.ic_arrow_back, "Kembali") {
-            if (webView.canGoBack()) webView.goBack()
-        }
-        action("reload", R.drawable.ic_refresh, "Muat ulang") { loadHomeOrCurrent() }
-        action("home", R.drawable.ic_home, "Beranda") { loadHome() }
-        val glassToolbar = LiquidGlassView(this).apply {
-            material = GlassMaterial.REGULAR
-            cornerRadius = 28f * resources.displayMetrics.density
-            blurAmount = 0.11f
-            saturation = 148f
-            aberrationIntensity = 1.1f
-            dispersionStrength = 0.06f
-            bevelWidth = 18f
-            refractionHeight = 14f
-            enableAdaptiveTint = true
-            enableSensorHighlight = true
-            enableDynamicBackground = true
-            glassTint = 0x20FFFFFF
-            setBackgroundColor(Color.TRANSPARENT)
             clipChildren = false
-            addView(toolbar, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            ))
+            clipToPadding = false
         }
-        webView = WebView(this)
-        root.addView(webView, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+
+        // The YouTube WebView occupies the entire app content area.
+        webView = WebView(this).apply {
+            setBackgroundColor(Color.BLACK)
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        }
+        root.addView(webView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
         ))
 
         offlinePanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            val inset = (24 * resources.displayMetrics.density).toInt()
+            val inset = (24 * density).toInt()
             setPadding(inset, inset, inset, inset)
             visibility = View.GONE
             setBackgroundColor(NativeUi.surfaceContainer(this@MainActivity))
@@ -157,23 +109,76 @@ class MainActivity : Activity() {
                 setOnClickListener { loadHomeOrCurrent() }
             })
         }
-        root.addView(offlinePanel, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        root.addView(offlinePanel, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
         ))
 
-        // Keep the navigation toolbar anchored at the bottom, below the WebView.
-        root.addView(glassToolbar, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            (64 * resources.displayMetrics.density).toInt()
+        // Compact floating navigation: no labels, no solid toolbar background.
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding((5 * density).toInt(), 0, (5 * density).toInt(), 0)
+            setBackgroundColor(Color.TRANSPARENT)
+            clipChildren = false
+        }
+        fun action(iconRes: Int, description: String, callback: () -> Unit) {
+            val button = ImageButton(this).apply {
+                setImageResource(iconRes)
+                imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                contentDescription = description
+                scaleType = android.widget.ImageView.ScaleType.CENTER
+                background = android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(0x30FFFFFF),
+                    android.graphics.drawable.ColorDrawable(Color.TRANSPARENT),
+                    null
+                )
+                setPadding(0, 0, 0, 0)
+                setOnClickListener { callback() }
+            }
+            toolbar.addView(button, LinearLayout.LayoutParams(
+                (48 * density).toInt(),
+                (48 * density).toInt()
+            ))
+        }
+        action(R.drawable.ic_arrow_back, "Kembali") {
+            if (webView.canGoBack()) webView.goBack()
+        }
+        action(R.drawable.ic_refresh, "Muat ulang") { loadHomeOrCurrent() }
+        action(R.drawable.ic_home, "Beranda") { loadHome() }
+
+        val glassToolbar = LiquidGlassView(this).apply {
+            material = GlassMaterial.REGULAR
+            cornerRadius = 30f * density
+            blurAmount = 0.20f
+            saturation = 155f
+            aberrationIntensity = 0.8f
+            dispersionStrength = 0.045f
+            bevelWidth = 14f
+            refractionHeight = 10f
+            enableAdaptiveTint = true
+            enableSensorHighlight = true
+            enableDynamicBackground = true
+            glassTint = 0x18FFFFFF
+            setBackgroundColor(Color.TRANSPARENT)
+            clipChildren = false
+            clipToPadding = false
+            addView(toolbar, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
+            ))
+        }
+        root.addView(glassToolbar, FrameLayout.LayoutParams(
+            (166 * density).toInt(),
+            (58 * density).toInt(),
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         ).apply {
-            leftMargin = (12 * resources.displayMetrics.density).toInt()
-            rightMargin = (12 * resources.displayMetrics.density).toInt()
-            topMargin = (8 * resources.displayMetrics.density).toInt()
+            bottomMargin = (18 * density).toInt()
         })
+
         setContentView(root)
-        // The WebView is a bounded hardware-backed backdrop. The root is an
-        // ancestor source, so the glass bar samples the live YouTube page behind it.
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        // Let the floating glass sample the live page behind it.
         glassToolbar.backdropSource = root
     }
 
