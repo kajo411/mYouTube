@@ -108,10 +108,10 @@ jobs:
         run: |
           mkdir -p audit
           gradle --no-daemon --stacktrace :app:dependencies --configuration debugRuntimeClasspath > audit/debug-runtime-dependencies.txt
-      - name: Upload Beta APK
+      - name: Upload Release Candidate APK
         uses: actions/upload-artifact@v4
         with:
-          name: mYouTube-beta
+          name: mYouTube-rc
           path: ${{ steps.name_apk.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 7
@@ -122,17 +122,17 @@ jobs:
           path: audit/debug-runtime-dependencies.txt
           if-no-files-found: error
           retention-days: 7
-      - name: Publish GitHub Beta Release
+      - name: Publish GitHub Release Candidate
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.version }}
-          name: mYouTube v${{ steps.version.outputs.version }} (Build #${{ github.run_number }})
+          name: mYouTube v${{ steps.version.outputs.version }} RC (Build #${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           prerelease: true
           generate_release_notes: true
           body: |
-            ## mYouTube Beta v${{ steps.version.outputs.version }} — Build #${{ github.run_number }}
+            ## mYouTube Release Candidate v${{ steps.version.outputs.version }} — Build #${{ github.run_number }}
 
             **Engine:** Android WebView
 
@@ -143,7 +143,9 @@ jobs:
 
             **Commit:** ${{ github.event.head_commit.message }}
 
-            This is a Beta build. Please install and test the APK before considering it stable.
+            **Installation note:** If an earlier mYouTube test build is installed, uninstall it before installing this RC. Test builds may use different signing certificates, so Android may reject an in-place update.
+
+This is a Release Candidate. Please test this APK on your device before it is considered Stable.
           files: ${{ steps.name_apk.outputs.apk_path }}
           fail_on_unmatched_files: true
       - name: Send Beta APK to Telegram
@@ -164,5 +166,5 @@ jobs:
             --request POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
             --form "chat_id=${TELEGRAM_CHAT_ID}" \
             --form "document=@${APK_PATH};type=application/vnd.android.package-archive" \
-            --form-string "caption=mYouTube Beta APK | Branch: ${BRANCH_NAME} | Build: ${RUN_URL}"
+            --form-string "caption=mYouTube Release Candidate APK | Branch: ${BRANCH_NAME} | Build: ${RUN_URL}"
 
