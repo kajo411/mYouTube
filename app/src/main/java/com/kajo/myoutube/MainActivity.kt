@@ -377,7 +377,13 @@ class MainActivity : Activity() {
         if (offlinePanel.visibility == View.VISIBLE) {
             offlinePanel.visibility = View.GONE
             webView.visibility = View.VISIBLE
-        } else if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
+        } else if (webView.canGoBack()) {
+            webView.goBack()
+        } else {
+            // Keep the WebView and its current YouTube page alive when leaving
+            // from the root page. The launcher can bring this same task back.
+            moveTaskToBack(true)
+        }
     }
 
     override fun onPause() {
