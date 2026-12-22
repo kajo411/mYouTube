@@ -32,35 +32,7 @@ npm install --prefix .build-tools/darkreader --no-audit --no-fund --ignore-scrip
 mkdir -p app/src/main/assets
 cp .build-tools/darkreader/node_modules/darkreader/darkreader.js app/src/main/assets/darkreader.min.js
 curl -fsSL --retry 3 --retry-all-errors https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt -o /tmp/hagezi-pro.txt
-grep -E '^\\|\\|[A-Za-z0-9.-]+\\^
-```
-
-APK output:
-
-```
-app/build/outputs/apk/debug/app-debug.apk
-```
-
-## Release signing
-
-Configure signing locally with `keystore.properties` or environment variables. Never commit keystores, passwords, or signing credentials.
-
-## CI
-
-GitHub Actions builds the debug APK, runs Android Lint, and uploads the APK and dependency report as workflow artifacts. CI debug APKs are unsigned and retained for 7 days.
-
-## Notes
-
-- This project is in Beta; test on a real device before relying on it.
-- Background playback and PiP depend on Android, WebView, and YouTube behavior. The background compatibility hook is adapted from alkisqwe/Youtube-Background (CC0-1.0); it does not guarantee playback when Android or YouTube restricts background media.
-- Ad filtering imports plain host rules from HaGeZi Multi PRO at build time and applies them locally to WebView subrequests, alongside targeted YouTube page cosmetics. The app does not route traffic through HaGeZi's public DNS servers; Android WebView does not expose a per-app DNS resolver without a VPN-based implementation. YouTube media hosts (including googlevideo.com) are protected to avoid breaking playback, so ads delivered inside YouTube video streams or through protected first-party endpoints may remain. See `third_party/hagezi/NOTICE.md` and `third_party/hagezi/LICENSE`.
-- Dark Reader 4.9.135 is bundled locally from its official npm package under the MIT license; CI downloads the pinned package before building. Local builds must run the same asset preparation commands above.
-- Liquid Glass effects may vary with Android version and device performance.
-
-## License
-
-Project source: MIT. Third-party dependencies retain their respective licenses.
- /tmp/hagezi-pro.txt | sed -E 's/^\\|\\|//; s/\\^$//' | LC_ALL=C sort -u > app/src/main/assets/hagezi-pro-domains.txt
+awk 'substr($0,1,2)=="||" && substr($0,length($0),1)=="^" { domain=substr($0,3,length($0)-3); if (domain ~ /^[A-Za-z0-9.-]+$/) print tolower(domain) }' /tmp/hagezi-pro.txt | LC_ALL=C sort -u > app/src/main/assets/hagezi-pro-domains.txt
 gradle assembleDebug
 ```
 
@@ -82,7 +54,7 @@ GitHub Actions builds the debug APK, runs Android Lint, and uploads the APK and 
 
 - This project is in Beta; test on a real device before relying on it.
 - Background playback and PiP depend on Android, WebView, and YouTube behavior. The background compatibility hook is adapted from alkisqwe/Youtube-Background (CC0-1.0); it does not guarantee playback when Android or YouTube restricts background media.
-- Ad filtering uses a conservative local blocklist and targeted YouTube page cosmetics. It does not block googlevideo.com to protect playback. Some ads, especially those delivered within YouTube video streams or through first-party endpoints, may remain.
+- Ad filtering imports plain host rules from HaGeZi Multi PRO at build time and applies them locally to WebView subrequests, alongside targeted YouTube page cosmetics. The app does not route traffic through HaGeZi's public DNS servers; Android WebView does not expose a per-app DNS resolver without a VPN-based implementation. YouTube media hosts (including googlevideo.com) are protected to avoid breaking playback, so ads delivered inside YouTube video streams or through protected first-party endpoints may remain. See `third_party/hagezi/NOTICE.md` and `third_party/hagezi/LICENSE`.
 - Dark Reader 4.9.135 is bundled locally from its official npm package under the MIT license; CI downloads the pinned package before building. Local builds must run the same asset preparation commands above.
 - Liquid Glass effects may vary with Android version and device performance.
 
