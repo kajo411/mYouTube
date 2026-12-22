@@ -48,19 +48,6 @@ footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-
  <div class="panel" id="activity"><div class="activity"><div><strong>Connecting to GitHub Actions…</strong><small>Loading latest workflow runs</small></div><span class="status">Loading</span></div></div>
 </section>
 
-<section class="section" id="mx-youtube">
- <div class="label">Experimental project · Separate app</div>
- <div class="download">
-  <div><h2 id="mx-apk-title">mxYouTube · First Beta</h2><p id="mx-apk-meta">Checking the latest build…</p></div>
-  <a class="btn disabled" id="mx-download-apk" href="#" aria-disabled="true">APK not ready</a>
- </div>
- <div class="panel">
-  <div class="change"><b>mxYouTube · OpenTubeX edition</b><p>A separate experimental Android app with its own package identity. It is not a replacement for mYouTube.</p></div>
-  <div class="change"><b>Feature direction</b><p>AMOLED-black appearance, ad filtering, background playback, full-screen viewing and a minimal translucent interface — subject to upstream compatibility and device verification.</p></div>
-  <div class="change"><b>Build activity</b><div id="mx-activity"><div class="activity"><div><strong>Loading mxYouTube builds…</strong><small>GitHub Actions</small></div><span class="status">Loading</span></div></div></div>
-  <div class="change"><b>Build & source</b><p><a class="small-link" href="https://github.com/kajo411/mYouTube/tree/opentubex/mxYouTube">Source branch ↗</a> · <a class="small-link" href="https://github.com/kajo411/mYouTube/actions/workflows/mxyoutube.yml">All mxYouTube activity ↗</a></p></div>
- </div>
-</section>
 <footer><span id="updated">Live refresh every 30 seconds</span><a class="small-link" href="https://github.com/kajo411/mYouTube/actions">All build activity ↗</a><a class="small-link" href="https://github.com/kajo411/mYouTube/blob/main/CHANGELOG.md">Full changelog ↗</a></footer>
 </main>
 <script>
@@ -68,8 +55,6 @@ footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-
  const base='https://api.github.com/repos/kajo411/mYouTube';
  const activity=document.getElementById('activity'),download=document.getElementById('download-apk');
  const apkTitle=document.getElementById('apk-title'),apkMeta=document.getElementById('apk-meta'),updated=document.getElementById('updated');
- const mxActivity=document.getElementById('mx-activity'),mxDownload=document.getElementById('mx-download-apk');
- const mxTitle=document.getElementById('mx-apk-title'),mxMeta=document.getElementById('mx-apk-meta');
  const label=s=>({success:'Success',failure:'Failed',cancelled:'Cancelled',in_progress:'In progress',queued:'Queued',waiting:'Waiting',completed:'Completed'}[s]||s||'Unknown');
  const time=s=>s?new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'Time unavailable';
  async function refresh(){
@@ -86,32 +71,6 @@ footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-
     badge.className='status '+(run.conclusion||run.status||'');badge.textContent=run.status==='completed'?label(run.conclusion):label(run.status);
     info.append(title,meta);row.append(info,badge);activity.append(row);
    });
-   const mxRuns=runs.filter(r=>r.head_branch==='opentubex/mxYouTube'&&r.name==='mxYouTube Android Beta');
-   mxActivity.replaceChildren();
-   mxRuns.slice(0,5).forEach(run=>{
-    const row=document.createElement('a');row.className='activity';row.href=run.html_url;row.target='_blank';row.rel='noopener';row.style.color='inherit';row.style.textDecoration='none';
-    const info=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('small'),badge=document.createElement('span');
-    title.textContent='#'+run.run_number+' · '+(run.display_title||run.name);
-    meta.textContent=time(run.updated_at||run.created_at);
-    badge.className='status '+(run.conclusion||run.status||'');badge.textContent=run.status==='completed'?label(run.conclusion):label(run.status);
-    info.append(title,meta);row.append(info,badge);mxActivity.append(row);
-   });
-   if(!mxRuns.length){
-    const empty=document.createElement('div');empty.className='activity';empty.textContent='No mxYouTube build activity yet.';mxActivity.append(empty);
-   }
-   const latestMx=mxRuns[0];
-   if(latestMx){
-    mxTitle.textContent='mxYouTube Beta · Build #'+latestMx.run_number;
-    mxMeta.textContent=(latestMx.status==='completed'?(latestMx.conclusion==='success'?'Build completed successfully':'Build '+label(latestMx.conclusion)):'Build '+label(latestMx.status))+' · '+time(latestMx.updated_at||latestMx.created_at);
-    if(latestMx.status==='completed'&&latestMx.conclusion==='success'){
-     const releaseTag='mxyoutube-beta-'+latestMx.run_number;
-     mxDownload.href='https://github.com/kajo411/mYouTube/releases/download/'+releaseTag+'/mxYouTube.apk';
-     mxDownload.classList.remove('disabled');mxDownload.removeAttribute('aria-disabled');mxDownload.textContent='Download APK ↓';
-     mxMeta.textContent='Successful build · Direct APK download · '+time(latestMx.updated_at);
-    }else{
-     mxDownload.href=latestMx.html_url;mxDownload.classList.remove('disabled');mxDownload.removeAttribute('aria-disabled');mxDownload.textContent='View build status ↗';
-    }
-   }else{mxTitle.textContent='mxYouTube · First Beta';mxMeta.textContent='No build found yet.';}
    const successful=runs.find(r=>r.event==='push'&&r.head_branch==='main'&&r.status==='completed'&&r.conclusion==='success');
    if(successful){
     const version='1.'+String(Math.max(0,successful.run_number-154)).padStart(2,'0');
