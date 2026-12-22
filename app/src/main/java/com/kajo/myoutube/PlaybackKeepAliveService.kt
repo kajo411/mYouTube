@@ -38,7 +38,8 @@ class PlaybackKeepAliveService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                stopForeground(STOP_FOREGROUND_REMOVE)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
+                else @Suppress("DEPRECATION") stopForeground(true)
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -47,7 +48,12 @@ class PlaybackKeepAliveService : Service() {
                     this, 0, Intent(this, MainActivity::class.java),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
-                val notification = Notification.Builder(this, CHANNEL_ID)
+                val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    Notification.Builder(this, CHANNEL_ID)
+                } else {
+                    Notification.Builder(this)
+                }
+                val notification = builder
                     .setSmallIcon(android.R.drawable.ic_media_play)
                     .setContentTitle("mYouTube sedang memutar")
                     .setContentText("Audio dapat tetap berjalan saat aplikasi diminimalkan.")
