@@ -245,7 +245,8 @@ class MainActivity : Activity() {
         applyPlaybackAndDarkSettings()
         webView.setOnCreateContextMenuListener { menu, _, _ -> menu.clear() }
         WindowGuard.disablePopups(webView)
-        webView.setBackgroundColor(NativeUi.surface(this))
+        // Keep the WebView's pre-render surface AMOLED black, regardless of system light mode.
+        webView.setBackgroundColor(Color.BLACK)
         webView.visibility = View.VISIBLE
         WebView.setWebContentsDebuggingEnabled(false)
         webView.setInitialScale(0)
