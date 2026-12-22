@@ -71,6 +71,7 @@ class MainActivity : Activity() {
         // Start with an opaque native surface before the webpage provides its own color.
         window.statusBarColor = Color.BLACK
         setStatusBarDarkIcons(false)
+        AdBlockEngine.loadHaGeZiBlocklist(assets)
         buildUi()
         configureWebView()
         if (savedInstanceState == null) loadHome() else webView.restoreState(savedInstanceState)
