@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build-beta:
-    name: Build and lint Beta APK
+    name: Build, lint, and dependency audit
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -30,10 +30,21 @@ jobs:
         run: gradle --no-daemon --stacktrace assembleDebug
       - name: Run Android Lint
         run: gradle --no-daemon --stacktrace lintDebug
+      - name: Export resolved runtime dependencies
+        run: |
+          mkdir -p audit
+          gradle --no-daemon --stacktrace dependencies --configuration debugRuntimeClasspath > audit/debug-runtime-dependencies.txt
       - name: Upload Beta APK
         uses: actions/upload-artifact@v4
         with:
           name: mYouTube-beta-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload dependency audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: mYouTube-dependency-audit
+          path: audit/debug-runtime-dependencies.txt
           if-no-files-found: error
           retention-days: 7
