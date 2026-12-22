@@ -74,4 +74,5 @@ dependencies {
     implementation("androidx.browser:browser:1.8.0")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("com.google.android.material:material:1.12.0")
+    implementation("com.github.QWEA0:liquidglass:v2.0.11")
 }
