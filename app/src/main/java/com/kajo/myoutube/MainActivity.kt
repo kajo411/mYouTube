@@ -225,7 +225,7 @@ class MainActivity : Activity() {
               function opaqueColor(el) {
                 while (el && el !== document.documentElement) {
                   var c = getComputedStyle(el).backgroundColor;
-                  var m = c.match(/rgba?\\(([^)]+)\\)/);
+                  var m = c.match(/rgba?\(([^)]+)\)/);
                   if (m) {
                     var p = m[1].split(',').map(function(v){ return parseFloat(v); });
                     var a = p.length > 3 ? p[3] : 1;
