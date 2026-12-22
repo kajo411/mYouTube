@@ -130,22 +130,15 @@ jobs:
           name: mYouTube v${{ steps.version.outputs.version }} RC (Build #${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           prerelease: true
-          generate_release_notes: true
+          generate_release_notes: false
           body: |
-            ## mYouTube Release Candidate v${{ steps.version.outputs.version }} — Build #${{ github.run_number }}
+            ## Changes
+            - ${{ github.event.head_commit.message }}
 
-            **Engine:** Android WebView
+            ## Fixes
+            - Bug fixes included in this update, where applicable.
 
-            - [x] Android APK build completed
-            - [x] Android Lint completed
-            - [x] Dependency audit generated
-            - [ ] Real-device testing — pending user verification
-
-            **Commit:** ${{ github.event.head_commit.message }}
-
-            **Installation note:** If an earlier mYouTube test build is installed, uninstall it before installing this RC. Test builds may use different signing certificates, so Android may reject an in-place update.
-
-            This is a Release Candidate. Please test this APK on your device before it is considered Stable.
+            **Installation:** If an earlier mYouTube test build is installed, uninstall it before installing this APK. Test builds may use different signing certificates, so Android may reject an in-place update.
           files: ${{ steps.name_apk.outputs.apk_path }}
           fail_on_unmatched_files: true
       - name: Send Release Candidate APK to Telegram
