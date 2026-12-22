@@ -10,7 +10,7 @@
         android:allowBackup="false"
         android:label="mYouTube NT"
         android:usesCleartextTraffic="false"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@style/AppTheme">
         <receiver
             android:name=".MediaActionReceiver"
             android:exported="false" />
