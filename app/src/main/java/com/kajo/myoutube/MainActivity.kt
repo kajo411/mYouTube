@@ -29,7 +29,7 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.kajo.myoutube.browser.DomainGuard
 import com.kajo.myoutube.browser.WindowGuard
-import com.kajo.myoutube.adblock.AdBlockEngine
+import io.github.edsuns.adfilter.AdFilter
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
@@ -138,6 +138,20 @@ class MainActivity : Activity() {
         statusBarHandler.removeCallbacks(statusBarCheck)
         statusBarHandler.post(statusBarCheck)
         updateStatusBarIconContrast()
+        if (::webView.isInitialized) {
+            applyPlaybackAndDarkSettings()
+            if (settingsPrefs.getBoolean("request_pip", false)) {
+                settingsPrefs.edit().putBoolean("request_pip", false).apply()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    settingsPrefs.getBoolean("pip_enabled", true)
+                ) {
+                    val params = PictureInPictureParams.Builder()
+                        .setAspectRatio(Rational(16, 9))
+                        .build()
+                    enterPictureInPictureMode(params)
+                }
+            }
+        }
     }
 
 
@@ -145,6 +159,7 @@ class MainActivity : Activity() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
         webView.settings.javaScriptEnabled = true
+        AdFilter.get(this).setupWebView(webView)
         webView.settings.mediaPlaybackRequiresUserGesture = !settingsPrefs.getBoolean("background_playback", true)
         // Use Android's default sans-serif as the WebView generic font fallback.
         webView.settings.setStandardFontFamily("sans-serif")
@@ -158,7 +173,11 @@ class MainActivity : Activity() {
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
-                return if (settingsPrefs.getBoolean("adblock_enabled", true) && AdBlockEngine.shouldBlock(request.url.toString())) AdBlockEngine.emptyResponse() else null
+                return if (settingsPrefs.getBoolean("adblock_enabled", true)) {
+                    AdFilter.get(this@MainActivity).shouldIntercept(view, request).resourceResponse
+                } else {
+                    null
+                }
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -175,6 +194,9 @@ class MainActivity : Activity() {
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 offlinePanel.visibility = View.GONE
                 webView.visibility = View.VISIBLE
+                if (settingsPrefs.getBoolean("adblock_enabled", true)) {
+                    AdFilter.get(this@MainActivity).performScript(view, url)
+                }
                 updateStatusBarIconContrast()
             }
 
@@ -227,6 +249,36 @@ class MainActivity : Activity() {
                 (document.head || document.documentElement).appendChild(style);
               }
               style.textContent = css;
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script, null)
+    }
+
+    private fun applyPlaybackAndDarkSettings() {
+        webView.settings.mediaPlaybackRequiresUserGesture =
+            !settingsPrefs.getBoolean("background_playback", true)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
+            val mode = if (settingsPrefs.getBoolean("force_dark", true)) {
+                WebSettingsCompat.FORCE_DARK_ON
+            } else {
+                WebSettingsCompat.FORCE_DARK_OFF
+            }
+            WebSettingsCompat.setForceDark(webView.settings, mode)
+        }
+    }
+
+    private fun applyForcedDarkToPage(url: String) {
+        if (!settingsPrefs.getBoolean("force_dark", true)) return
+        val script = """
+            (function() {
+              var id = 'myoutube-color-scheme';
+              var style = document.getElementById(id);
+              if (!style) {
+                style = document.createElement('style');
+                style.id = id;
+                (document.head || document.documentElement).appendChild(style);
+              }
+              style.textContent = 'html { color-scheme: dark; }';
             })();
         """.trimIndent()
         webView.evaluateJavascript(script, null)

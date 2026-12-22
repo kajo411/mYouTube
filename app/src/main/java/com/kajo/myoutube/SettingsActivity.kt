@@ -8,6 +8,7 @@ import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import io.github.edsuns.adfilter.AdFilter
 
 class SettingsActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("myoutube_settings", MODE_PRIVATE) }
@@ -28,7 +29,7 @@ class SettingsActivity : Activity() {
 
         content.addView(toggle(
             "AdBlock untuk YouTube",
-            "Blokir sejumlah domain dan request iklan yang dikenal. Beberapa iklan mungkin tetap muncul.",
+            "Menggunakan filter list AdGuard untuk memblokir request iklan dan pelacak. Iklan yang menyatu dengan aliran video mungkin tetap muncul.",
             "adblock_enabled", true
         ))
         content.addView(toggle(
@@ -79,6 +80,9 @@ class SettingsActivity : Activity() {
             isChecked = prefs.getBoolean(key, defaultValue)
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean(key, checked).apply()
+                if (key == "adblock_enabled") {
+                    AdFilter.get(this@SettingsActivity).viewModel.isEnabled.value = checked
+                }
             }
         })
         row.addView(TextView(this).apply {
