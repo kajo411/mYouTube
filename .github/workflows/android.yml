@@ -28,15 +28,11 @@ jobs:
           gradle-version: "9.6.1"
       - name: Build debug APK (phone toolchain validation)
         run: gradle --no-daemon --stacktrace assembleDebug
-      - name: Apply configured APK filename
+      - name: Set fixed APK filename
         id: name_apk
         shell: bash
         run: |
-          APP_NAME="$(cat app-name.txt 2>/dev/null | tr '\r\n\t' ' ' | sed 's/  */ /g' | cut -c1-40)"
-          if [ -z "${APP_NAME// /}" ]; then APP_NAME="mYouTube"; fi
-          FILE_NAME="$(printf '%s' "$APP_NAME" | sed 's/[^A-Za-z0-9._ -]/_/g' | sed 's/^ *//;s/ *$//')"
-          if [ -z "${FILE_NAME// /}" ]; then FILE_NAME="mYouTube"; fi
-          APK_PATH="app/build/outputs/apk/debug/$FILE_NAME.apk"
+          APK_PATH="app/build/outputs/apk/debug/mYouTube.apk"
           mv app/build/outputs/apk/debug/app-debug.apk "$APK_PATH"
           echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
       - name: Run Android Lint

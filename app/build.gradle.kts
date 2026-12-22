@@ -5,15 +5,6 @@ plugins {
     id("com.android.application")
 }
 
-val appDisplayName = rootProject.file("app-name.txt")
-    .takeIf { it.isFile }
-    ?.readText()
-    ?.trim()
-    ?.replace(Regex("\\s+"), " ")
-    ?.take(40)
-    ?.takeIf { it.isNotBlank() }
-    ?: "mYouTube"
-
 val localSigning = Properties().apply {
     val localFile = rootProject.file("keystore.properties")
     if (localFile.exists()) {
@@ -40,7 +31,6 @@ android {
         targetSdk = 34
         versionCode = 2
         versionName = "0.1.0-beta.1"
-        manifestPlaceholders["appName"] = appDisplayName
     }
 
     signingConfigs {
