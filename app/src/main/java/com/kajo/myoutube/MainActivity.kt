@@ -85,10 +85,6 @@ class MainActivity : Activity() {
         }
         brandContainer.addView(brandLabel)
         root.addView(brandContainer)
-        root.addView(toolbar, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = (8 * resources.displayMetrics.density).toInt() })
-
         webView = WebView(this)
         root.addView(webView, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
@@ -116,6 +112,11 @@ class MainActivity : Activity() {
         root.addView(offlinePanel, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
+
+        // Keep the navigation toolbar anchored at the bottom, below the WebView.
+        root.addView(toolbar, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = (8 * resources.displayMetrics.density).toInt() })
         setContentView(root)
     }
 
