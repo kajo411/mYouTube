@@ -122,8 +122,6 @@ class MainActivity : Activity() {
         // Toolbar and bottom fade are intentionally removed for a clean full-screen view.
 
         setContentView(root)
-        // The glass surface samples the live webpage behind it.
-        glassToolbar.backdropSource = root
     }
 
     override fun onResume() {
