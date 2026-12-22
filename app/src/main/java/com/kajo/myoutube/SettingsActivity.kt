@@ -10,7 +10,6 @@ import android.widget.Toast
 import android.content.res.ColorStateList
 import android.graphics.Color
 import com.google.android.material.materialswitch.MaterialSwitch
-import io.github.edsuns.adfilter.AdFilter
 
 class SettingsActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("myoutube_settings", MODE_PRIVATE) }
@@ -90,9 +89,6 @@ class SettingsActivity : Activity() {
             isChecked = prefs.getBoolean(key, defaultValue)
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean(key, checked).apply()
-                if (key == "adblock_enabled") {
-                    AdFilter.get(this@SettingsActivity).viewModel.isEnabled.value = checked
-                }
             }
         })
         row.addView(TextView(this).apply {

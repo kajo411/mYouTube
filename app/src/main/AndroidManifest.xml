@@ -5,7 +5,6 @@
     <application
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:name=".MyoutubeApplication"
         android:allowBackup="false"
         android:label="mYouTube"
         android:usesCleartextTraffic="false"

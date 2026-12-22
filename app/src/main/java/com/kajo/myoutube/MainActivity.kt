@@ -29,7 +29,7 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.kajo.myoutube.browser.DomainGuard
 import com.kajo.myoutube.browser.WindowGuard
-import io.github.edsuns.adfilter.AdFilter
+import com.kajo.myoutube.adblock.AdBlockEngine
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
@@ -159,7 +159,6 @@ class MainActivity : Activity() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
         webView.settings.javaScriptEnabled = true
-        AdFilter.get(this).setupWebView(webView)
         webView.settings.mediaPlaybackRequiresUserGesture = !settingsPrefs.getBoolean("background_playback", true)
         // Use Android's default sans-serif as the WebView generic font fallback.
         webView.settings.setStandardFontFamily("sans-serif")
@@ -174,7 +173,7 @@ class MainActivity : Activity() {
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
                 return if (settingsPrefs.getBoolean("adblock_enabled", true)) {
-                    AdFilter.get(this@MainActivity).shouldIntercept(view, request).resourceResponse
+                    if (AdBlockEngine.shouldBlock(request.url.toString())) AdBlockEngine.emptyResponse() else null
                 } else {
                     null
                 }
@@ -195,7 +194,6 @@ class MainActivity : Activity() {
                 offlinePanel.visibility = View.GONE
                 webView.visibility = View.VISIBLE
                 if (settingsPrefs.getBoolean("adblock_enabled", true)) {
-                    AdFilter.get(this@MainActivity).performScript(view, url)
                 }
                 updateStatusBarIconContrast()
             }
