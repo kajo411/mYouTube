@@ -103,15 +103,10 @@ footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-
     mxTitle.textContent='mxYouTube Beta · Build #'+latestMx.run_number;
     mxMeta.textContent=(latestMx.status==='completed'?(latestMx.conclusion==='success'?'Build completed successfully':'Build '+label(latestMx.conclusion)):'Build '+label(latestMx.status))+' · '+time(latestMx.updated_at||latestMx.created_at);
     if(latestMx.status==='completed'&&latestMx.conclusion==='success'){
-     const ar=await fetch(base+'/actions/runs/'+latestMx.id+'/artifacts',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
-     if(ar.ok){
-      const ad=await ar.json(),artifact=(ad.artifacts||[]).find(a=>a.name==='mxYouTube-beta'&&!a.expired);
-      if(artifact){
-       mxDownload.href='https://api.github.com/repos/kajo411/mYouTube/actions/artifacts/'+artifact.id+'/zip';
-       mxDownload.classList.remove('disabled');mxDownload.removeAttribute('aria-disabled');mxDownload.textContent='Download APK ZIP ↓';
-       mxMeta.textContent='Successful build · Extract mxYouTube.apk from ZIP · '+time(latestMx.updated_at);
-      }
-     }
+     const releaseTag='mxyoutube-beta-'+latestMx.run_number;
+     mxDownload.href='https://github.com/kajo411/mYouTube/releases/download/'+releaseTag+'/mxYouTube.apk';
+     mxDownload.classList.remove('disabled');mxDownload.removeAttribute('aria-disabled');mxDownload.textContent='Download APK ↓';
+     mxMeta.textContent='Successful build · Direct APK download · '+time(latestMx.updated_at);
     }else{
      mxDownload.href=latestMx.html_url;mxDownload.classList.remove('disabled');mxDownload.removeAttribute('aria-disabled');mxDownload.textContent='View build status ↗';
     }
