@@ -304,7 +304,7 @@ class MainActivity : Activity() {
         webView.visibility = View.GONE
         offlinePanel.visibility = View.VISIBLE
         // Match system icon contrast to the native offline surface.
-        setStatusBarDarkIcons(!NativeUi.isDark(this))
+        setStatusBarDarkIcons(false)
     }
 
     private fun hasInternet(): Boolean {
