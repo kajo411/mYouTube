@@ -50,6 +50,7 @@ class MainActivity : Activity() {
         assets.open("darkreader.min.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
     }
     @Volatile private var videoIsPlaying = false
+    @Volatile private var activityInBackground = false
     private val statusBarHandler = Handler(Looper.getMainLooper())
     private val statusBarCheck = object : Runnable {
         override fun run() {
@@ -204,6 +205,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        activityInBackground = false
         statusBarHandler.removeCallbacks(statusBarCheck)
         statusBarHandler.post(statusBarCheck)
         updateStatusBarIconContrast()
@@ -422,9 +424,14 @@ class MainActivity : Activity() {
               }
 
               // Prevent page listeners from pausing media solely due to a visibility transition.
-              window.addEventListener('visibilitychange', function(event) {
+              function suppressBackgroundVisibility(event) {
                 event.stopImmediatePropagation();
-              }, true);
+                event.stopPropagation();
+              }
+              document.addEventListener('visibilitychange', suppressBackgroundVisibility, true);
+              window.addEventListener('visibilitychange', suppressBackgroundVisibility, true);
+              document.addEventListener('freeze', suppressBackgroundVisibility, true);
+              window.addEventListener('freeze', suppressBackgroundVisibility, true);
 
               // Keep YouTube's activity watchdog alive using the same lightweight Alt-key pulse
               // used by the upstream extension. This does not synthesize touch or click input.
@@ -464,8 +471,20 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface fun onPause() {
             runOnUiThread {
-                videoIsPlaying = false
-                stopPlaybackKeepAlive()
+                if (activityInBackground && settingsPrefs.getBoolean("background_playback", true)) {
+                    startPlaybackKeepAlive()
+                    webView.postDelayed({
+                        if (activityInBackground && settingsPrefs.getBoolean("background_playback", true)) {
+                            webView.evaluateJavascript(
+                                "(function(){var v=document.querySelector('video');if(v&&v.paused&&!v.ended){var p=v.play();if(p&&p.catch)p.catch(function(){});}})()",
+                                null
+                            )
+                        }
+                    }, 450L)
+                } else {
+                    videoIsPlaying = false
+                    stopPlaybackKeepAlive()
+                }
                 updatePipParamsFromVideo()
             }
         }
@@ -558,11 +577,33 @@ class MainActivity : Activity() {
                     ${darkReaderSource}
                     if (!window.DarkReader || typeof window.DarkReader.enable !== 'function') return;
                     window.DarkReader.enable({
+                      mode: 1,
                       brightness: 100,
                       contrast: 90,
-                      sepia: 0
+                      sepia: 0,
+                      darkSchemeBackgroundColor: '#000000',
+                      darkSchemeTextColor: '#ffffff',
+                      darkSchemeBorderColor: '#222222',
+                      darkSchemeScrollbarColor: '#333333',
+                      darkSchemeSelectionColor: '#264f78'
                     });
                     document.documentElement.style.colorScheme = 'dark';
+                    var blackStyleId = 'myoutube-amoled-black';
+                    var blackCss = 'html,body,ytm-app,ytm-browse,ytm-mobile-topbar-renderer,ytm-single-column-watch-next-results-renderer,#page-manager,#content,ytd-app,ytd-page-manager,ytd-browse,ytd-watch-flexy,ytd-two-column-browse-results-renderer{background-color:#000!important;}ytm-app,ytd-app{--yt-spec-base-background:#000!important;--yt-spec-raised-background:#000!important;--yt-spec-menu-background:#080808!important;--yt-spec-general-background-a:#000!important;--yt-spec-general-background-b:#000!important;--yt-spec-general-background-c:#000!important;}';
+                    function installBlackSurface() {
+                      var style = document.getElementById(blackStyleId);
+                      if (!style) {
+                        style = document.createElement('style');
+                        style.id = blackStyleId;
+                        (document.head || document.documentElement).appendChild(style);
+                      }
+                      if (style.textContent !== blackCss) style.textContent = blackCss;
+                    }
+                    installBlackSurface();
+                    if (!window.__myoutubeAmoledObserver && document.documentElement) {
+                      window.__myoutubeAmoledObserver = new MutationObserver(installBlackSurface);
+                      window.__myoutubeAmoledObserver.observe(document.documentElement, {childList:true,subtree:true});
+                    }
                     window.__myoutubeDarkReaderEnabled = true;
                   } catch (error) {
                     console.warn('mYouTube: Dark Reader could not be enabled', error);
@@ -659,6 +700,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        activityInBackground = true
         statusBarHandler.removeCallbacks(statusBarCheck)
         super.onPause()
     }
