@@ -2,9 +2,9 @@ name: Android CI
 
 on:
   push:
-    branches: [androidview-nt]
+    branches: [main]
   pull_request:
-    branches: [androidview-nt]
+    branches: [main]
 permissions:
   contents: write
 
@@ -42,7 +42,7 @@ jobs:
           awk 'substr($0,1,2)=="||" && substr($0,length($0),1)=="^" { domain=substr($0,3,length($0)-3); if (domain ~ /^[A-Za-z0-9.-]+$/) print tolower(domain) }' /tmp/hagezi-pro.txt | LC_ALL=C sort -u > app/src/main/assets/hagezi-pro-domains.txt
           test "$(wc -l < app/src/main/assets/hagezi-pro-domains.txt)" -gt 10000
       - name: Calculate version and Android version code
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/androidview-nt' }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         id: version
         shell: bash
         run: |
@@ -52,7 +52,7 @@ jobs:
           echo "VERSION_NAME=NT-$VERSION" >> "$GITHUB_ENV"
       - name: Prepare permanent release signing key
         id: signing
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/androidview-nt' }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
@@ -89,7 +89,7 @@ jobs:
           else
             SOURCE_APK="app/build/outputs/apk/debug/app-debug.apk"
           fi
-          APK_PATH="app/build/outputs/apk/mYouTube-NT.apk"
+          APK_PATH="app/build/outputs/apk/mYouTube.apk"
           mkdir -p "$(dirname "$APK_PATH")"
           cp "$SOURCE_APK" "$APK_PATH"
           echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
@@ -111,28 +111,28 @@ jobs:
       - name: Upload Beta APK
         uses: actions/upload-artifact@v4
         with:
-          name: mYouTube-NT-beta
+          name: mYouTube-beta
           path: ${{ steps.name_apk.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 7
       - name: Upload dependency audit report
         uses: actions/upload-artifact@v4
         with:
-          name: mYouTube-NT-dependency-audit
+          name: mYouTube-dependency-audit
           path: audit/debug-runtime-dependencies.txt
           if-no-files-found: error
           retention-days: 7
       - name: Publish GitHub Beta Release
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/androidview-nt' }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: nt-v${{ steps.version.outputs.version }}
-          name: mYouTube NT v${{ steps.version.outputs.version }} (Build #${{ github.run_number }})
+          tag_name: v${{ steps.version.outputs.version }}
+          name: mYouTube v${{ steps.version.outputs.version }} (Build #${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           prerelease: true
           generate_release_notes: true
           body: |
-            ## mYouTube NT Beta v${{ steps.version.outputs.version }} — Build #${{ github.run_number }}
+            ## mYouTube Beta v${{ steps.version.outputs.version }} — Build #${{ github.run_number }}
 
             **Engine:** Android WebView
 
@@ -164,5 +164,5 @@ jobs:
             --request POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
             --form "chat_id=${TELEGRAM_CHAT_ID}" \
             --form "document=@${APK_PATH};type=application/vnd.android.package-archive" \
-            --form-string "caption=mYouTube NT Beta APK | Branch: ${BRANCH_NAME} | Build: ${RUN_URL}"
+            --form-string "caption=mYouTube Beta APK | Branch: ${BRANCH_NAME} | Build: ${RUN_URL}"
 
