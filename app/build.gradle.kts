@@ -26,7 +26,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.myoutube.nt"
+        applicationId = "com.kajo.myoutube"
         minSdk = 24
         targetSdk = 34
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
