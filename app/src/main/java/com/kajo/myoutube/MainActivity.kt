@@ -54,24 +54,33 @@ class MainActivity : Activity() {
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(7, 11, 18))
-            setPadding(8, 8, 8, 8)
+            setBackgroundColor(NativeUi.surface(this@MainActivity))
+            val inset = (8 * resources.displayMetrics.density).toInt()
+            setPadding(inset, inset, inset, inset)
         }
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(5, 5, 5, 5)
-            GlassUi.surface(this, 20f, true)
+            val inset = (4 * resources.displayMetrics.density).toInt()
+            setPadding(inset, inset, inset, inset)
+            setBackgroundColor(NativeUi.surfaceContainer(this@MainActivity))
+            elevation = 2 * resources.displayMetrics.density
         }
         fun action(key: String, label: String, callback: () -> Unit) {
             val button = Button(this).apply {
                 text = label
                 isAllCaps = false
-                GlassUi.button(this, 14f)
+                NativeUi.styleButton(this)
+                textSize = 12f
+                isSingleLine = true
+                maxLines = 1
+                minHeight = (48 * resources.displayMetrics.density).toInt()
                 setOnClickListener { callback() }
             }
             toolbarButtons[key] = button
-            toolbar.addView(button, LinearLayout.LayoutParams(0, 48, 1f))
+            toolbar.addView(button, LinearLayout.LayoutParams(
+                0, (60 * resources.displayMetrics.density).toInt(), 1f
+            ))
         }
         action("back", "Kembali") { if (webView.canGoBack()) webView.goBack() }
         action("reload", "Muat ulang") { loadHomeOrCurrent() }
@@ -83,14 +92,15 @@ class MainActivity : Activity() {
             text = getSharedPreferences("personalization", MODE_PRIVATE)
                 .getString("browser_name", "mYouTube") ?: "mYouTube"
             textSize = 18f
-            setTextColor(Color.WHITE)
-            setPadding(16, 10, 16, 10)
+            setTextColor(NativeUi.onSurface(this@MainActivity))
+            val horizontal = (16 * resources.displayMetrics.density).toInt()
+            val vertical = (10 * resources.displayMetrics.density).toInt()
+            setPadding(horizontal, vertical, horizontal, vertical)
             gravity = Gravity.CENTER_VERTICAL
-            GlassUi.surface(this, 18f, true)
         }
         val brandContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, 7)
+            setPadding(0, 0, 0, (7 * resources.displayMetrics.density).toInt())
         }
         brandContainer.addView(brandLabel)
         root.addView(brandContainer)
@@ -102,19 +112,19 @@ class MainActivity : Activity() {
         offlinePanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(24, 24, 24, 24)
+            val inset = (24 * resources.displayMetrics.density).toInt()
+            setPadding(inset, inset, inset, inset)
             visibility = View.GONE
-            setPadding(28, 28, 28, 28)
-            GlassUi.surface(this, 26f, true)
+            setBackgroundColor(NativeUi.surfaceContainer(this@MainActivity))
             addView(TextView(this@MainActivity).apply {
                 text = "Koneksi internet tidak tersedia"
                 textSize = 18f
                 gravity = Gravity.CENTER
-                GlassUi.text(this)
+                setTextColor(NativeUi.onSurface(this@MainActivity))
             })
             addView(Button(this@MainActivity).apply {
                 text = "Coba lagi"
-                GlassUi.button(this)
+                NativeUi.styleButton(this)
                 setOnClickListener { loadHomeOrCurrent() }
             })
         }
@@ -208,7 +218,7 @@ class MainActivity : Activity() {
         WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, true)
         webView.setOnCreateContextMenuListener { menu, _, _ -> menu.clear() }
         WindowGuard.disablePopups(webView)
-        webView.setBackgroundColor(Color.rgb(5, 8, 13))
+        webView.setBackgroundColor(NativeUi.surface(this))
         webView.visibility = View.VISIBLE
         WebView.setWebContentsDebuggingEnabled(false)
         webView.setInitialScale(0)
@@ -310,8 +320,8 @@ class MainActivity : Activity() {
     private fun showOffline() {
         webView.visibility = View.GONE
         offlinePanel.visibility = View.VISIBLE
-        // Offline panel uses the app's dark glass surface, so keep system icons light.
-        setStatusBarDarkIcons(false)
+        // Match system icon contrast to the native offline surface.
+        setStatusBarDarkIcons(!NativeUi.isDark(this))
     }
 
     private fun hasInternet(): Boolean {
