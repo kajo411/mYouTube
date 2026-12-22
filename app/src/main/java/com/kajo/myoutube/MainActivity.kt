@@ -254,7 +254,7 @@ class MainActivity : Activity() {
         val script = """
             (function() {
               function parseColor(value) {
-                var m = value && value.match(/rgba?\\(([^)]+)\\)/);
+                var m = value && value.match(/rgba?\(([^)]+)\)/);
                 if (!m) return null;
                 var p = m[1].split(',').map(function(v){ return parseFloat(v); });
                 if (p.length < 3) return null;
