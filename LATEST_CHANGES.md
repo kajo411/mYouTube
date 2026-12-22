@@ -40,6 +40,12 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Splash removed:** Build #247, dated 2026-12-23 around 01:03 WITA. The custom splash and its “mYouTube” text were removed from the app source.
 - **Current startup approach:** Plain black Android launch frame, with the WebView revealed after its first styled visual state is ready.
 
+### Build #250
+- **Commit:** [a58c392d3ae54c557cd7b34163d2f18d49d3c8d5](https://github.com/kajo411/mYouTube/commit/a58c392d3ae54c557cd7b34163d2f18d49d3c8d5)
+- **Change:** CI workflow only. Exclude commits that modify only `LATEST_CHANGES.md` so routine log updates do not generate redundant APKs. No app source changes in this build.
+- **CI:** In progress at the time this log was updated.
+- **Run:** [Android CI #250](https://github.com/kajo411/mYouTube/actions/runs/51135929020)
+
 ## Log maintenance
 
 - Latest recorded Android build: **#249**
