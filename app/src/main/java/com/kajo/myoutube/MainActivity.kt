@@ -22,6 +22,9 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.FrameLayout
+import com.example.liquidglass.GlassMaterial
+import com.example.liquidglass.LiquidGlassView
 import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
@@ -74,7 +77,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             val verticalInset = (2 * resources.displayMetrics.density).toInt()
             setPadding(0, verticalInset, 0, verticalInset)
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(Color.TRANSPARENT)
             elevation = 0f
         }
         fun action(key: String, iconRes: Int, description: String, callback: () -> Unit) {
@@ -106,6 +109,26 @@ class MainActivity : Activity() {
         action("settings", R.drawable.ic_settings, "Setelan") {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+        val glassToolbar = LiquidGlassView(this).apply {
+            material = GlassMaterial.REGULAR
+            cornerRadius = 28f * resources.displayMetrics.density
+            blurAmount = 0.11f
+            saturation = 148f
+            aberrationIntensity = 1.1f
+            dispersionStrength = 0.06f
+            bevelWidth = 18f
+            refractionHeight = 14f
+            enableAdaptiveTint = true
+            enableSensorHighlight = true
+            enableDynamicBackground = true
+            glassTint = 0x20FFFFFF
+            setBackgroundColor(Color.TRANSPARENT)
+            clipChildren = false
+            addView(toolbar, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            ))
+        }
         webView = WebView(this)
         root.addView(webView, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
@@ -135,10 +158,19 @@ class MainActivity : Activity() {
         ))
 
         // Keep the navigation toolbar anchored at the bottom, below the WebView.
-        root.addView(toolbar, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = (8 * resources.displayMetrics.density).toInt() })
+        root.addView(glassToolbar, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            (64 * resources.displayMetrics.density).toInt()
+        ).apply {
+            leftMargin = (12 * resources.displayMetrics.density).toInt()
+            rightMargin = (12 * resources.displayMetrics.density).toInt()
+            topMargin = (8 * resources.displayMetrics.density).toInt()
+        })
         setContentView(root)
+        // The WebView is a bounded hardware-backed backdrop. The root is an
+        // ancestor source, so the glass bar samples the live YouTube page behind it.
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        glassToolbar.backdropSource = root
     }
 
     override fun onResume() {
