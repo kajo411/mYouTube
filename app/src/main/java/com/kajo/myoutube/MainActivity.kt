@@ -251,6 +251,7 @@ class MainActivity : Activity() {
                 applyDarkReaderToPage(url)
                 applyAdBlockCosmetics(url)
                 CommunityVideoTools.install(this@MainActivity, view, url)
+                installPersistentVideoQuality(url)
                 installPlaybackLifecycleHooks(url)
                 installBackgroundPlaybackCompatibility(url)
                 updatePipParamsFromVideo()
@@ -322,11 +323,11 @@ class MainActivity : Activity() {
         val script = """
             (function() {
               var styleId = 'myoutube-adblock-style';
+              // Do not hide player-level ad containers: YouTube may place its Skip button inside them.
+              // Hide only standalone ad placements and non-interactive visual overlays.
               var css = [
-                '.video-ads', '.ytp-ad-module', '.ytp-ad-overlay-container',
-                '.ytp-ad-overlay-slot', '.ytp-ad-player-overlay', '.ytp-ad-image-overlay',
-                '.ytp-ad-text-overlay', '.ytp-ad-preview-container',
-                '.ytp-ad-message-container', '.ytp-ad-action-interstitial',
+                '.ytp-ad-image-overlay', '.ytp-ad-text-overlay',
+                '.ytp-ad-preview-container', '.ytp-ad-message-container',
                 '.ytp-ad-player-overlay-instream-info', '#player-ads', '#masthead-ad',
                 'ytd-display-ad-renderer', 'ytd-promoted-sparkles-web-renderer',
                 'ytd-promoted-video-renderer', 'ytd-ad-slot-renderer',
@@ -358,7 +359,9 @@ class MainActivity : Activity() {
                   'button.ytp-ad-skip-button-modern',
                   '.ytp-ad-skip-button-slot button',
                   'button[aria-label*="Skip ad" i]',
-                  'button[title*="Skip ad" i]'
+                  'button[title*="Skip ad" i]',
+                  'button[aria-label*="Lewati" i]',
+                  'button[title*="Lewati" i]'
                 ];
                 var buttons = document.querySelectorAll(selectors.join(','));
                 for (var i = 0; i < buttons.length; i++) {
@@ -368,7 +371,7 @@ class MainActivity : Activity() {
                   var label = ((button.getAttribute('aria-label') || '') + ' ' +
                     (button.getAttribute('title') || '') + ' ' +
                     (button.innerText || '')).toLowerCase();
-                  var isSkipAd = /skip\s+ads?/.test(label) ||
+                  var isSkipAd = /skip\s+ads?|lewati\s+iklan/.test(label) ||
                     button.matches('button.ytp-ad-skip-button,button.ytp-skip-ad-button,button.ytp-ad-skip-button-modern,.ytp-ad-skip-button-slot button');
                   if (isSkipAd && rect.width > 0 && rect.height > 0 &&
                       style.display !== 'none' && style.visibility !== 'hidden' &&
@@ -383,11 +386,12 @@ class MainActivity : Activity() {
               installStyle();
               trySkipAd();
               if (!window.__myoutubeAdSkipTimer) {
-                window.__myoutubeAdSkipTimer = window.setInterval(trySkipAd, 650);
+                window.__myoutubeAdSkipTimer = window.setInterval(trySkipAd, 250);
               }
               if (!window.__myoutubeAdBlockObserver && document.documentElement) {
                 window.__myoutubeAdBlockObserver = new MutationObserver(function() {
                   if (!document.getElementById(styleId)) installStyle();
+                  trySkipAd();
                 });
                 window.__myoutubeAdBlockObserver.observe(document.documentElement, {
                   childList: true,
@@ -396,6 +400,124 @@ class MainActivity : Activity() {
               }
               window.addEventListener('yt-navigate-finish', installStyle, true);
               window.addEventListener('yt-page-data-updated', installStyle, true);
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script, null)
+    }
+
+
+    /**
+     * Remembers the last manually selected YouTube video quality in persistent
+     * WebView storage and reapplies it when a different video is opened.
+     * YouTube may change its player UI, so this remains best-effort.
+     */
+    private fun installPersistentVideoQuality(url: String) {
+        val host = Uri.parse(url).host.orEmpty().lowercase()
+        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
+
+        val script = """
+            (function() {
+              if (window.__myoutubeQualityMemoryInstalled) return;
+              window.__myoutubeQualityMemoryInstalled = true;
+
+              var KEY = 'myoutube-last-manual-quality';
+              var lastVideo = '';
+              var applying = false;
+
+              function textOf(el) {
+                return ((el && (el.innerText || el.textContent)) || '').replace(/\s+/g, ' ').trim();
+              }
+
+              function qualityValue(text) {
+                var value = textOf({ innerText: text });
+                var match = value.match(/(?:4320|2160|1440|1080|720|480|360|240|144)p/i);
+                if (match) return match[0].toLowerCase();
+                if (/\bauto(?:matic)?\b/i.test(value)) return 'auto';
+                return '';
+              }
+
+              function rememberQuality(event) {
+                var node = event.target && event.target.closest
+                  ? event.target.closest('.ytp-menuitem, ytm-menu-service-item-renderer, tp-yt-paper-item, [role="menuitem"]')
+                  : null;
+                if (!node) return;
+                var value = qualityValue(textOf(node));
+                if (value) {
+                  try { localStorage.setItem(KEY, value); } catch (_) {}
+                }
+              }
+
+              function visible(el) {
+                if (!el) return false;
+                var r = el.getBoundingClientRect();
+                var s = window.getComputedStyle(el);
+                return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
+              }
+
+              function findQualityMenuItem() {
+                var nodes = document.querySelectorAll('.ytp-menuitem, ytm-menu-service-item-renderer, tp-yt-paper-item, [role="menuitem"]');
+                for (var i = 0; i < nodes.length; i++) {
+                  var label = textOf(nodes[i]);
+                  if (visible(nodes[i]) && /^(quality|kualitas)(\s|$)/i.test(label)) return nodes[i];
+                }
+                return null;
+              }
+
+              function applySavedQuality() {
+                if (applying) return;
+                var saved = '';
+                try { saved = localStorage.getItem(KEY) || ''; } catch (_) {}
+                if (!saved) return;
+
+                var video = document.querySelector('video');
+                if (!video || !video.currentSrc) return;
+                var videoKey = video.currentSrc;
+                if (videoKey === lastVideo) return;
+                lastVideo = videoKey;
+                applying = true;
+
+                var settings = document.querySelector('.ytp-settings-button, button[aria-label*="Settings" i], button[aria-label*="Setelan" i]');
+                if (!settings || !visible(settings)) { applying = false; return; }
+                settings.click();
+
+                window.setTimeout(function() {
+                  var qualityItem = findQualityMenuItem();
+                  if (!qualityItem) { applying = false; return; }
+                  qualityItem.click();
+
+                  window.setTimeout(function() {
+                    var options = document.querySelectorAll('.ytp-menuitem, ytm-menu-service-item-renderer, tp-yt-paper-item, [role="menuitem"]');
+                    for (var i = 0; i < options.length; i++) {
+                      var label = textOf(options[i]);
+                      if (!visible(options[i])) continue;
+                      var option = qualityValue(label);
+                      if (option === saved) {
+                        options[i].click();
+                        break;
+                      }
+                    }
+                    window.setTimeout(function() { applying = false; }, 500);
+                  }, 350);
+                }, 350);
+              }
+
+              document.addEventListener('click', rememberQuality, true);
+              window.addEventListener('yt-navigate-finish', function() {
+                lastVideo = '';
+                window.setTimeout(applySavedQuality, 900);
+              }, true);
+              window.addEventListener('yt-page-data-updated', function() {
+                window.setTimeout(applySavedQuality, 900);
+              }, true);
+
+              if (!window.__myoutubeQualityTimer) {
+                window.__myoutubeQualityTimer = window.setInterval(function() {
+                  var video = document.querySelector('video');
+                  if (video && video.currentSrc && video.currentSrc !== lastVideo) {
+                    window.setTimeout(applySavedQuality, 700);
+                  }
+                }, 1200);
+              }
             })();
         """.trimIndent()
         webView.evaluateJavascript(script, null)
