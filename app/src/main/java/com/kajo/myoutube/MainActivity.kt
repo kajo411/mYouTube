@@ -2,6 +2,10 @@ package com.kajo.myoutube
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
+import java.io.File
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -28,6 +32,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var offlinePanel: LinearLayout
     private val homeUrl = "https://m.youtube.com/"
+    private val toolbarButtons = mutableMapOf<String, Button>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,16 +51,21 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setBackgroundColor(Color.rgb(24, 24, 24))
         }
-        fun action(label: String, callback: () -> Unit) {
-            toolbar.addView(Button(this).apply {
+        fun action(key: String, label: String, callback: () -> Unit) {
+            val button = Button(this).apply {
                 text = label
                 isAllCaps = false
                 setOnClickListener { callback() }
-            }, LinearLayout.LayoutParams(0, 48, 1f))
+            }
+            toolbarButtons[key] = button
+            toolbar.addView(button, LinearLayout.LayoutParams(0, 48, 1f))
         }
-        action("Kembali") { if (webView.canGoBack()) webView.goBack() }
-        action("Muat ulang") { loadHomeOrCurrent() }
-        action("Beranda") { loadHome() }
+        action("back", "Kembali") { if (webView.canGoBack()) webView.goBack() }
+        action("reload", "Muat ulang") { loadHomeOrCurrent() }
+        action("home", "Beranda") { loadHome() }
+        action("settings", "Setelan") {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
         root.addView(toolbar)
 
         webView = WebView(this)
@@ -84,6 +94,30 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         setContentView(root)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyCustomToolbarIcons()
+    }
+
+    private fun applyCustomToolbarIcons() {
+        val prefs = getSharedPreferences("personalization", MODE_PRIVATE)
+        val pack = prefs.getString("icon_pack", "")?.takeIf { it.isNotBlank() } ?: return
+        val folder = File(filesDir, "iconpacks/$pack")
+        val density = resources.displayMetrics.density
+        toolbarButtons.forEach { (key, button) ->
+            val iconFile = File(folder, "$key.png")
+            if (!iconFile.isFile) return@forEach
+            val bitmap = BitmapFactory.decodeFile(iconFile.absolutePath) ?: return@forEach
+            val size = (22 * density).toInt()
+            val scaled = Bitmap.createScaledBitmap(bitmap, size, size, true)
+            val drawable = BitmapDrawable(resources, scaled).apply {
+                setBounds(0, 0, size, size)
+            }
+            button.setCompoundDrawables(null, drawable, null, null)
+            button.compoundDrawablePadding = (2 * density).toInt()
+        }
     }
 
     private fun configureWebView() {
