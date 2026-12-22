@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
@@ -92,7 +93,30 @@ class SettingsActivity : Activity() {
             text = "Kembali ke browser"
             setOnClickListener { finish() }
         })
-        setContentView(ScrollView(this).apply { addView(content) })
+        styleGlassTree(content)
+        GlassUi.surface(content, 24f, true)
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(android.graphics.Color.rgb(7, 11, 18))
+            setPadding(10, 10, 10, 10)
+            clipToPadding = false
+            addView(content)
+        })
+    }
+
+    private fun styleGlassTree(view: View) {
+        when (view) {
+            is EditText -> GlassUi.field(view)
+            is Button -> GlassUi.button(view, 14f)
+            is TextView -> GlassUi.text(view, view.textSize <= 14f)
+            is LinearLayout -> {
+                if (view.childCount > 0) GlassUi.surface(view, 16f, false)
+            }
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                styleGlassTree(view.getChildAt(index))
+            }
+        }
     }
 
     private fun loadSettings() {
