@@ -62,3 +62,13 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Website:** Updated on the primary Tiiny Host site and mirrored in the repository.
 - **Android CI:** Website-only changes are now excluded from Android APK builds.
 - **Device test:** Not applicable; website UI needs browser verification.
+
+
+### Build #251
+- **Commit:** [91c3f6299a81b89d88e1f2629b35413d07d30e4d](https://github.com/kajo411/mYouTube/commit/91c3f6299a81b89d88e1f2629b35413d07d30e4d)
+- **Version:** 1.97
+- **Change:** Android CI workflow filter adjustment only; no app source changes. This run was triggered by the workflow-file update itself.
+- **CI:** In progress when recorded.
+- **Run:** [Android CI #251](https://github.com/kajo411/mYouTube/actions/runs/51136674475)
+
+- **Website publish:** Tiiny Host update completed successfully at https://myoutube.tiiny.site. The separate GitHub Pages workflow failed at “Configure GitHub Pages”; GitHub Pages is not the primary hosting target.
