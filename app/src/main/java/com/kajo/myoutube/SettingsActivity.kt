@@ -38,7 +38,9 @@ class SettingsActivity : Activity() {
     private fun buildScreen() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 20, 20, 24)
+            val inset = (20 * resources.displayMetrics.density).toInt()
+            setPadding(inset, inset, inset, (24 * resources.displayMetrics.density).toInt())
+            setBackgroundColor(NativeUi.surfaceContainer(this@SettingsActivity))
         }
         content.addView(TextView(this).apply {
             text = "Personalization"
@@ -93,30 +95,12 @@ class SettingsActivity : Activity() {
             text = "Kembali ke browser"
             setOnClickListener { finish() }
         })
-        styleGlassTree(content)
-        GlassUi.surface(content, 24f, true)
+        NativeUi.styleTree(content)
         setContentView(ScrollView(this).apply {
-            setBackgroundColor(android.graphics.Color.rgb(7, 11, 18))
-            setPadding(10, 10, 10, 10)
+            setBackgroundColor(NativeUi.surface(this@SettingsActivity))
             clipToPadding = false
             addView(content)
         })
-    }
-
-    private fun styleGlassTree(view: View) {
-        when (view) {
-            is EditText -> GlassUi.field(view)
-            is Button -> GlassUi.button(view, 14f)
-            is TextView -> GlassUi.text(view, view.textSize <= 14f)
-            is LinearLayout -> {
-                if (view.childCount > 0) GlassUi.surface(view, 16f, false)
-            }
-        }
-        if (view is ViewGroup) {
-            for (index in 0 until view.childCount) {
-                styleGlassTree(view.getChildAt(index))
-            }
-        }
     }
 
     private fun loadSettings() {
