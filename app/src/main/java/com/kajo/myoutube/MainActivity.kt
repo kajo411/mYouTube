@@ -207,6 +207,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String) {
                 applySystemFontToWebPage(url)
                 applyForcedDarkToPage(url)
+                applyAdBlockCosmetics(url)
                 updateStatusBarIconContrast()
             }
 
@@ -253,6 +254,42 @@ class MainActivity : Activity() {
                 (document.head || document.documentElement).appendChild(style);
               }
               style.textContent = css;
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script, null)
+    }
+
+    /**
+     * Hides known YouTube ad placements in the page UI. This complements network
+     * filtering; it cannot guarantee removal of ads stitched into video streams.
+     */
+    private fun applyAdBlockCosmetics(url: String) {
+        if (!settingsPrefs.getBoolean("adblock_enabled", true)) return
+        val host = Uri.parse(url).host.orEmpty().lowercase()
+        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
+
+        val script = """
+            (function() {
+              if (window.__myoutubeAdBlockInstalled) return;
+              window.__myoutubeAdBlockInstalled = true;
+              var css = [
+                '.video-ads', '.ytp-ad-module', '.ytp-ad-overlay-container',
+                '.ytp-ad-overlay-slot', '#player-ads', 'ytd-display-ad-renderer',
+                'ytd-promoted-sparkles-web-renderer', 'ytd-ad-slot-renderer',
+                'ytd-in-feed-ad-layout-renderer', 'ytm-promoted-sparkles-web-renderer',
+                'ytm-companion-slot'
+              ].join(',') + '{display:none!important;visibility:hidden!important;max-height:0!important}';
+              function installStyle() {
+                if (document.getElementById('myoutube-adblock-style')) return;
+                var style = document.createElement('style');
+                style.id = 'myoutube-adblock-style';
+                style.textContent = css;
+                (document.head || document.documentElement).appendChild(style);
+              }
+              installStyle();
+              new MutationObserver(installStyle).observe(document.documentElement, {
+                childList: true, subtree: true
+              });
             })();
         """.trimIndent()
         webView.evaluateJavascript(script, null)
