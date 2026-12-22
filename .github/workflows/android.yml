@@ -2,20 +2,9 @@ name: Android CI
 
 on:
   push:
-    branches: [main, cogo-phone-build]
+    branches: [main]
   pull_request:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      release_build:
-        description: "Publish an existing successful build as a versioned Beta release"
-        required: true
-        type: choice
-        options:
-          - "154"
-          - "155"
-        default: "154"
-
 permissions:
   contents: write
 
@@ -32,12 +21,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Install Android SDK 37 extension level 2
-        shell: bash
-        run: |
-          SDKMANAGER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}" -type f -name sdkmanager -print -quit)"
-          test -n "$SDKMANAGER"
-          yes | "$SDKMANAGER" --install "platforms;android-37-ext2"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -49,15 +32,15 @@ jobs:
       - name: Bundle official Dark Reader engine
         run: |
           npm install --prefix /tmp/myoutube-darkreader --no-audit --no-fund --ignore-scripts darkreader@4.9.135
-          mkdir -p app/src/main/assets/web_extensions/myoutube
-          cp /tmp/myoutube-darkreader/node_modules/darkreader/darkreader.js app/src/main/assets/web_extensions/myoutube/darkreader.min.js
-          test -s app/src/main/assets/web_extensions/myoutube/darkreader.min.js
+          mkdir -p app/src/main/assets
+          cp /tmp/myoutube-darkreader/node_modules/darkreader/darkreader.js app/src/main/assets/darkreader.min.js
+          test -s app/src/main/assets/darkreader.min.js
       - name: Fetch and prepare HaGeZi Multi PRO host rules
         run: |
-          mkdir -p app/src/main/assets/web_extensions/myoutube
+          mkdir -p app/src/main/assets
           curl --fail --location --silent --show-error --retry 3 --retry-all-errors https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt --output /tmp/hagezi-pro.txt
-          awk 'substr($0,1,2)=="||" && substr($0,length($0),1)=="^" { domain=substr($0,3,length($0)-3); if (domain ~ /^[A-Za-z0-9.-]+$/) print tolower(domain) }' /tmp/hagezi-pro.txt | LC_ALL=C sort -u > app/src/main/assets/web_extensions/myoutube/hagezi-pro-domains.txt
-          test "$(wc -l < app/src/main/assets/web_extensions/myoutube/hagezi-pro-domains.txt)" -gt 10000
+          awk 'substr($0,1,2)=="||" && substr($0,length($0),1)=="^" { domain=substr($0,3,length($0)-3); if (domain ~ /^[A-Za-z0-9.-]+$/) print tolower(domain) }' /tmp/hagezi-pro.txt | LC_ALL=C sort -u > app/src/main/assets/hagezi-pro-domains.txt
+          test "$(wc -l < app/src/main/assets/hagezi-pro-domains.txt)" -gt 10000
       - name: Calculate version and Android version code
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         id: version
@@ -66,7 +49,7 @@ jobs:
           VERSION="1.$(printf '%02d' "$((GITHUB_RUN_NUMBER - 154))")"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
-          echo "VERSION_NAME=GV-$VERSION" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=NT-$VERSION" >> "$GITHUB_ENV"
       - name: Prepare permanent release signing key
         id: signing
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
@@ -102,15 +85,13 @@ jobs:
         shell: bash
         run: |
           if [ "${{ steps.signing.outputs.signing_ready }}" = "true" ]; then
-            SOURCE_APK="$(find app/build/outputs/apk -type f -name '*arm64-v8a*release*.apk' -print -quit)"
+            SOURCE_APK="app/build/outputs/apk/release/app-release.apk"
           else
-            SOURCE_APK="$(find app/build/outputs/apk -type f -name '*arm64-v8a*debug*.apk' -print -quit)"
+            SOURCE_APK="app/build/outputs/apk/debug/app-debug.apk"
           fi
-          test -n "$SOURCE_APK"
-          APK_PATH="app/build/outputs/apk/mYouTube-GV.apk"
+          APK_PATH="app/build/outputs/apk/mYouTube.apk"
           mkdir -p "$(dirname "$APK_PATH")"
           cp "$SOURCE_APK" "$APK_PATH"
-          test -s "$APK_PATH"
           echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
       - name: Verify signed APK certificate
         if: ${{ steps.signing.outputs.signing_ready == 'true' }}
@@ -130,14 +111,14 @@ jobs:
       - name: Upload Beta APK
         uses: actions/upload-artifact@v4
         with:
-          name: mYouTube-GV-beta
+          name: mYouTube-beta
           path: ${{ steps.name_apk.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 7
       - name: Upload dependency audit report
         uses: actions/upload-artifact@v4
         with:
-          name: mYouTube-GV-dependency-audit
+          name: mYouTube-dependency-audit
           path: audit/debug-runtime-dependencies.txt
           if-no-files-found: error
           retention-days: 7
@@ -145,15 +126,15 @@ jobs:
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: gv-v${{ steps.version.outputs.version }}
-          name: mYouTube GV v${{ steps.version.outputs.version }} (Build #${{ github.run_number }})
+          tag_name: v${{ steps.version.outputs.version }}
+          name: mYouTube v${{ steps.version.outputs.version }} (Build #${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           prerelease: true
           generate_release_notes: true
           body: |
-            ## mYouTube GV Beta v${{ steps.version.outputs.version }} — Build #${{ github.run_number }}
+            ## mYouTube Beta v${{ steps.version.outputs.version }} — Build #${{ github.run_number }}
 
-            **Engine:** GeckoView
+            **Engine:** Android WebView
 
             - [x] Android APK build completed
             - [x] Android Lint completed
@@ -185,62 +166,3 @@ jobs:
             --form "document=@${APK_PATH};type=application/vnd.android.package-archive" \
             --form-string "caption=mYouTube Beta APK | Branch: ${BRANCH_NAME} | Build: ${RUN_URL}"
 
-  publish-existing-beta:
-    if: ${{ github.event_name == 'workflow_dispatch' }}
-    name: Publish existing successful build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Select archived build artifact
-        id: target
-        shell: bash
-        env:
-          RELEASE_BUILD: ${{ inputs.release_build }}
-        run: |
-          case "$RELEASE_BUILD" in
-            154)
-              echo "run_id=50995959496" >> "$GITHUB_OUTPUT"
-              echo "version=1.00" >> "$GITHUB_OUTPUT"
-              echo "commit=e39c7700ff2ddcf282afeb32a6ab9ca6cb7863c3" >> "$GITHUB_OUTPUT"
-              ;;
-            155)
-              echo "run_id=50996246786" >> "$GITHUB_OUTPUT"
-              echo "version=1.01" >> "$GITHUB_OUTPUT"
-              echo "commit=3786fc37d4e729f893f25f8560f0dd3e9373093a" >> "$GITHUB_OUTPUT"
-              ;;
-            *)
-              echo "Unsupported build number: $RELEASE_BUILD"
-              exit 1
-              ;;
-          esac
-      - name: Download original APK artifact
-        uses: dawidd6/action-download-artifact@v6
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          run_id: ${{ steps.target.outputs.run_id }}
-          name: mYouTube-beta-debug
-          path: release-files
-      - name: Prepare release APK
-        shell: bash
-        run: |
-          APK_PATH="$(find release-files -type f -name 'mYouTube.apk' -print -quit)"
-          test -n "$APK_PATH"
-          mkdir -p release-apk
-          cp "$APK_PATH" "release-apk/mYouTube-v${{ steps.target.outputs.version }}.apk"
-      - name: Publish versioned GitHub Beta Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.target.outputs.version }}
-          name: mYouTube v${{ steps.target.outputs.version }} (Build #${{ inputs.release_build }})
-          target_commitish: ${{ steps.target.outputs.commit }}
-          prerelease: true
-          generate_release_notes: true
-          body: |
-            ## mYouTube Beta v${{ steps.target.outputs.version }} — Build #${{ inputs.release_build }}
-
-            - [x] Original Android APK artifact retrieved from the successful CI build
-            - [x] Android CI build and lint completed
-            - [ ] Real-device testing — pending user verification
-
-            This is a Beta release. Please install and test before considering it stable.
-          files: release-apk/mYouTube-v${{ steps.target.outputs.version }}.apk
-          fail_on_unmatched_files: true

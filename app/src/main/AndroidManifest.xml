@@ -8,19 +8,21 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:allowBackup="false"
-        android:label="mYouTube GV"
+        android:label="mYouTube"
         android:usesCleartextTraffic="false"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <receiver android:name=".MediaActionReceiver" android:exported="false" />
+        android:theme="@style/AppTheme">
+        <receiver
+            android:name="com.kajo.myoutube.MediaActionReceiver"
+            android:exported="false" />
         <service
-            android:name=".PlaybackKeepAliveService"
+            android:name="com.kajo.myoutube.PlaybackKeepAliveService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
         <activity
-            android:name=".MainActivity"
+            android:name="com.kajo.myoutube.MainActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout"
             android:exported="true"
-            android:windowSoftInputMode="stateUnspecified|adjustResize">
+            android:supportsPictureInPicture="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
