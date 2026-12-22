@@ -31,6 +31,7 @@ import com.kajo.myoutube.adblock.AdBlockEngine
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var offlinePanel: LinearLayout
+    private lateinit var brandLabel: TextView
     private val homeUrl = "https://m.youtube.com/"
     private val toolbarButtons = mutableMapOf<String, Button>()
 
@@ -66,6 +67,15 @@ class MainActivity : Activity() {
         action("settings", "Setelan") {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+        brandLabel = TextView(this).apply {
+            text = getSharedPreferences("personalization", MODE_PRIVATE)
+                .getString("browser_name", "mYouTube") ?: "mYouTube"
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            setPadding(16, 10, 16, 10)
+            setBackgroundColor(Color.rgb(18, 18, 18))
+        }
+        root.addView(brandLabel)
         root.addView(toolbar)
 
         webView = WebView(this)
@@ -98,6 +108,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        brandLabel.text = getSharedPreferences("personalization", MODE_PRIVATE)
+            .getString("browser_name", "mYouTube") ?: "mYouTube"
         applyCustomToolbarIcons()
     }
 
