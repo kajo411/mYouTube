@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     private var previousSystemUiVisibility = 0
     private var previousRequestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private var mediaCommandReceiverRegistered = false
+    private var hasCommittedFirstPage = false
     private val mediaCommandReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val script = when (intent?.action) {
@@ -127,6 +128,7 @@ class MainActivity : Activity() {
         // Keep YouTube edge-to-edge behind the bottom navigation treatment.
         webView = WebView(this).apply {
             setBackgroundColor(Color.BLACK)
+            visibility = View.INVISIBLE
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
             // Keep the WebView renderer at foreground priority while media is playing in background.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -242,8 +244,14 @@ class MainActivity : Activity() {
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 persistLastPage(url)
                 offlinePanel.visibility = View.GONE
-                webView.visibility = View.VISIBLE
+                if (hasCommittedFirstPage) webView.visibility = View.VISIBLE
                 updateStatusBarIconContrast()
+            }
+
+            override fun onPageCommitVisible(view: WebView, url: String) {
+                hasCommittedFirstPage = true
+                webView.visibility = View.VISIBLE
+                webView.setBackgroundColor(Color.BLACK)
             }
 
             override fun onPageFinished(view: WebView, url: String) {
@@ -275,7 +283,7 @@ class MainActivity : Activity() {
         // it replaces WebChromeClient and silently removes the fullscreen callbacks.
         // Keep the WebView's pre-render surface AMOLED black, regardless of system light mode.
         webView.setBackgroundColor(Color.BLACK)
-        webView.visibility = View.VISIBLE
+        webView.visibility = View.INVISIBLE
         WebView.setWebContentsDebuggingEnabled(false)
         webView.setInitialScale(0)
         webView.settings.userAgentString = webView.settings.userAgentString
@@ -435,11 +443,50 @@ class MainActivity : Activity() {
      * Adapted from alkisqwe/Youtube-Background (CC0-1.0).
      */
     private fun installBackgroundPlaybackDocumentStartScript() {
-        if (!settingsPrefs.getBoolean("background_playback", true)) return
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             android.util.Log.w("mYouTube", "Document-start scripts are unavailable; using page-finished fallback")
             return
         }
+        val blackStartupScript = """
+            (function() {
+              if (window.__myoutubeBlackStartup) return;
+              window.__myoutubeBlackStartup = true;
+              var css = 'html,body{background:#000!important;color-scheme:dark!important;}' +
+                ':root{color-scheme:dark!important;--yt-spec-base-background:#000!important;' +
+                '--yt-spec-raised-background:#000!important;--yt-spec-general-background-a:#000!important;' +
+                '--yt-spec-general-background-b:#000!important;--yt-spec-general-background-c:#000!important;' +
+                '--yt-spec-menu-background:#000!important;}' +
+                'ytd-app,ytm-app,#page-manager,#content,ytd-page-manager,ytm-browse,' +
+                'ytm-single-column-browse-results-renderer,ytm-single-column-watch-next-results-renderer,' +
+                'ytd-browse,ytd-watch-flexy,ytd-two-column-browse-results-renderer{' +
+                'background-color:#000!important;}';
+              function install() {
+                var root = document.documentElement;
+                if (!root) return;
+                root.style.setProperty('background-color', '#000', 'important');
+                root.style.setProperty('color-scheme', 'dark', 'important');
+                var style = document.getElementById('myoutube-black-startup');
+                if (!style) {
+                  style = document.createElement('style');
+                  style.id = 'myoutube-black-startup';
+                  (root.head || root).appendChild(style);
+                }
+                style.textContent = css;
+              }
+              install();
+              document.addEventListener('DOMContentLoaded', install, {once:true});
+            })();
+        """.trimIndent()
+        runCatching {
+            WebViewCompat.addDocumentStartJavaScript(
+                webView,
+                blackStartupScript,
+                setOf("https://youtube.com", "https://*.youtube.com")
+            )
+        }.onFailure {
+            android.util.Log.w("mYouTube", "Unable to register black startup surface", it)
+        }
+        if (!settingsPrefs.getBoolean("background_playback", true)) return
         val script = """
             (function() {
               if (window.__myoutubeBackgroundCompatibility) return;
