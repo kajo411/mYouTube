@@ -45,17 +45,20 @@ class MainActivity : Activity() {
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(Color.rgb(7, 11, 18))
+            setPadding(8, 8, 8, 8)
         }
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.rgb(24, 24, 24))
+            setPadding(5, 5, 5, 5)
+            GlassUi.surface(this, 20f, true)
         }
         fun action(key: String, label: String, callback: () -> Unit) {
             val button = Button(this).apply {
                 text = label
                 isAllCaps = false
+                GlassUi.button(this, 14f)
                 setOnClickListener { callback() }
             }
             toolbarButtons[key] = button
@@ -73,10 +76,18 @@ class MainActivity : Activity() {
             textSize = 18f
             setTextColor(Color.WHITE)
             setPadding(16, 10, 16, 10)
-            setBackgroundColor(Color.rgb(18, 18, 18))
+            gravity = Gravity.CENTER_VERTICAL
+            GlassUi.surface(this, 18f, true)
         }
-        root.addView(brandLabel)
-        root.addView(toolbar)
+        val brandContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, 7)
+        }
+        brandContainer.addView(brandLabel)
+        root.addView(brandContainer)
+        root.addView(toolbar, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = (8 * resources.displayMetrics.density).toInt() })
 
         webView = WebView(this)
         root.addView(webView, LinearLayout.LayoutParams(
@@ -88,15 +99,17 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(24, 24, 24, 24)
             visibility = View.GONE
-            setBackgroundColor(Color.rgb(20, 20, 20))
+            setPadding(28, 28, 28, 28)
+            GlassUi.surface(this, 26f, true)
             addView(TextView(this@MainActivity).apply {
                 text = "Koneksi internet tidak tersedia"
                 textSize = 18f
-                setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
+                GlassUi.text(this)
             })
             addView(Button(this@MainActivity).apply {
                 text = "Coba lagi"
+                GlassUi.button(this)
                 setOnClickListener { loadHomeOrCurrent() }
             })
         }
@@ -177,7 +190,7 @@ class MainActivity : Activity() {
         WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, true)
         webView.setOnCreateContextMenuListener { menu, _, _ -> menu.clear() }
         WindowGuard.disablePopups(webView)
-        webView.setBackgroundColor(Color.BLACK)
+        webView.setBackgroundColor(Color.rgb(5, 8, 13))
         webView.visibility = View.VISIBLE
         WebView.setWebContentsDebuggingEnabled(false)
         webView.setInitialScale(0)
