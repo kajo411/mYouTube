@@ -97,7 +97,12 @@ class MainActivity : Activity() {
         buildUi()
         configureWebView()
         registerMediaCommandReceiver()
-        if (savedInstanceState == null) loadHome() else webView.restoreState(savedInstanceState)
+        if (savedInstanceState != null) {
+            val restored = webView.restoreState(savedInstanceState)
+            if (restored == null) restoreLastPage()
+        } else {
+            restoreLastPage()
+        }
     }
 
     private fun buildUi() {
@@ -205,6 +210,7 @@ class MainActivity : Activity() {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                persistLastPage(url)
                 offlinePanel.visibility = View.GONE
                 webView.visibility = View.VISIBLE
                 updateStatusBarIconContrast()
@@ -520,48 +526,37 @@ class MainActivity : Activity() {
     }
 
     private fun enterPipWithDetectedVideo() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        // Prepare the WebView before entering PiP. Entering first and injecting CSS
-        // afterwards can capture the full page in the system PiP surface.
-        webView.evaluateJavascript(
-            """
-            (function() {
-              var video = document.querySelector('video');
-              if (!video || !video.videoWidth || !video.videoHeight) return 'no-video';
-              var style = document.getElementById('myoutube-pip-video-only');
-              if (!style) {
-                style = document.createElement('style');
-                style.id = 'myoutube-pip-video-only';
-                (document.head || document.documentElement).appendChild(style);
-              }
-              style.textContent =
-                'html,body{background:#000!important;overflow:hidden!important;margin:0!important;padding:0!important;width:100%!important;height:100%!important;}' +
-                'body>*{visibility:hidden!important;}' +
-                '#movie_player,.html5-video-player,ytm-player,ytm-watch{visibility:visible!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:2147483647!important;background:#000!important;}' +
-                '#movie_player *, .html5-video-player *, ytm-player *{visibility:visible!important;}' +
-                'video{visibility:visible!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important;background:#000!important;}';
-              return video.videoWidth + '/' + video.videoHeight;
-            })();
-            """.trimIndent()
-        ) { value ->
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            !settingsPrefs.getBoolean("pip_enabled", true) ||
+            isInPictureInPictureMode
+        ) return
+
+        // Keep PiP native and deliberately simple. Injecting page-wide CSS into a
+        // WebView immediately before PiP can destabilize the renderer on some devices.
+        val script = "(function(){var v=document.querySelector('video');return v&&v.videoWidth>0&&v.videoHeight>0?(v.videoWidth+'/'+v.videoHeight):'no-video';})()"
+        webView.evaluateJavascript(script) { value ->
             val ratioText = value?.trim()?.trim('"') ?: "no-video"
-            if (ratioText == "no-video") {
-                webView.evaluateJavascript(
-                    "(function(){var s=document.getElementById('myoutube-pip-video-only');if(s)s.remove();})()",
-                    null
-                )
-                return@evaluateJavascript
+            if (ratioText == "no-video") return@evaluateJavascript
+
+            val parts = ratioText.split('/')
+            val width = parts.getOrNull(0)?.toIntOrNull() ?: 16
+            val height = parts.getOrNull(1)?.toIntOrNull() ?: 9
+            val ratio = (width.toFloat() / height.coerceAtLeast(1)).coerceIn(1f / 2.39f, 2.39f)
+            val params = PictureInPictureParams.Builder()
+                .setAspectRatio(Rational((ratio * 1000).toInt().coerceAtLeast(1), 1000))
+                .apply {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        setSeamlessResizeEnabled(true)
+                        setAutoEnterEnabled(false)
+                    }
+                }
+                .build()
+
+            runCatching {
+                if (!isFinishing && !isDestroyed && !isInPictureInPictureMode) {
+                    enterPictureInPictureMode(params)
+                }
             }
-            webView.postDelayed({
-                val parts = ratioText.split('/')
-                val width = parts.getOrNull(0)?.toIntOrNull() ?: 16
-                val height = parts.getOrNull(1)?.toIntOrNull() ?: 9
-                val ratio = (width.toFloat() / height.coerceAtLeast(1)).coerceIn(1f / 2.39f, 2.39f)
-                val builder = PictureInPictureParams.Builder()
-                    .setAspectRatio(Rational((ratio * 1000).toInt().coerceAtLeast(1), 1000))
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setSeamlessResizeEnabled(true)
-                enterPictureInPictureMode(builder.build())
-            }, 80L)
         }
     }
 
@@ -570,43 +565,19 @@ class MainActivity : Activity() {
         newConfig: android.content.res.Configuration
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        if (!::webView.isInitialized) return
-        if (isInPictureInPictureMode) {
-            // PiP should render only the active HTML5 video, not the entire YouTube page.
-            webView.evaluateJavascript(
-                """
-                (function() {
-                  var video = document.querySelector('video');
-                  if (!video) return;
-                  var style = document.getElementById('myoutube-pip-video-only');
-                  if (!style) {
-                    style = document.createElement('style');
-                    style.id = 'myoutube-pip-video-only';
-                    (document.head || document.documentElement).appendChild(style);
-                  }
-                  style.textContent =
-                    'html,body{background:#000!important;overflow:hidden!important;margin:0!important;padding:0!important;width:100%!important;height:100%!important;}' +
-                    'body *{visibility:hidden!important;}' +
-                    'video{visibility:visible!important;position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;object-fit:contain!important;z-index:2147483647!important;background:#000!important;}';
-                })();
-                """.trimIndent(),
-                null
-            )
-        } else {
-            // Restore the original YouTube layout as soon as PiP is dismissed.
-            webView.evaluateJavascript(
-                "(function(){var s=document.getElementById('myoutube-pip-video-only');if(s)s.remove();})()",
-                null
-            )
-            updatePipParamsFromVideo()
-        }
+        // Do not mutate the YouTube DOM while Android is changing window modes.
+        // The WebView remains untouched, avoiding the previous renderer crash path.
     }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            settingsPrefs.getBoolean("pip_enabled", true) && videoIsPlaying
-        ) enterPipWithDetectedVideo()
+            settingsPrefs.getBoolean("pip_enabled", true) &&
+            videoIsPlaying &&
+            !isInPictureInPictureMode
+        ) {
+            enterPipWithDetectedVideo()
+        }
     }
 
     private fun applyPlaybackAndDarkSettings() {
@@ -706,6 +677,29 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
                 Toast.makeText(this, "A browser for Google sign-in could not be opened.", Toast.LENGTH_LONG).show()
             }
+        }
+    }
+
+    private fun persistLastPage(url: String) {
+        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+        val host = uri.host.orEmpty().lowercase()
+        if (uri.scheme == "https" && DomainGuard.isAllowed(host) &&
+            (host == "youtube.com" || host.endsWith(".youtube.com"))
+        ) {
+            settingsPrefs.edit().putString("last_page_url", uri.toString()).apply()
+        }
+    }
+
+    private fun restoreLastPage() {
+        val saved = settingsPrefs.getString("last_page_url", null)
+        val uri = saved?.let { runCatching { Uri.parse(it) }.getOrNull() }
+        val host = uri?.host.orEmpty().lowercase()
+        if (uri != null && uri.scheme == "https" && DomainGuard.isAllowed(host) &&
+            (host == "youtube.com" || host.endsWith(".youtube.com"))
+        ) {
+            loadUrl(uri.toString())
+        } else {
+            loadHome()
         }
     }
 

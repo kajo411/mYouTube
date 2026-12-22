@@ -20,7 +20,7 @@
             android:foregroundServiceType="mediaPlayback" />
         <activity
             android:name=".MainActivity"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout"
             android:exported="true"
             android:supportsPictureInPicture="true">
             <intent-filter>
