@@ -244,7 +244,7 @@ class MainActivity : Activity() {
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 persistLastPage(url)
                 offlinePanel.visibility = View.GONE
-                webView.visibility = View.VISIBLE
+                webView.visibility = View.INVISIBLE
                 updateStatusBarIconContrast()
             }
 
@@ -257,6 +257,19 @@ class MainActivity : Activity() {
                 installBackgroundPlaybackCompatibility(url)
                 updatePipParamsFromVideo()
                 updateStatusBarIconContrast()
+                // Keep the root's AMOLED-black surface visible until the page has
+                // completed its first styled draw; this prevents a white WebView flash.
+                if (view.url == url) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        view.postVisualStateCallback(0L, object : WebView.VisualStateCallback() {
+                            override fun onComplete(requestId: Long) {
+                                view.visibility = View.VISIBLE
+                            }
+                        })
+                    } else {
+                        view.visibility = View.VISIBLE
+                    }
+                }
             }
 
             override fun onReceivedError(
@@ -277,7 +290,7 @@ class MainActivity : Activity() {
         // it replaces WebChromeClient and silently removes the fullscreen callbacks.
         // Keep the WebView's pre-render surface AMOLED black, regardless of system light mode.
         webView.setBackgroundColor(Color.BLACK)
-        webView.visibility = View.VISIBLE
+        webView.visibility = View.INVISIBLE
         WebView.setWebContentsDebuggingEnabled(false)
         webView.setInitialScale(0)
         webView.settings.userAgentString = webView.settings.userAgentString
