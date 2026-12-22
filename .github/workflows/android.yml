@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths-ignore:
       - 'LATEST_CHANGES.md'
+      - 'website/**'
   pull_request:
     branches: [main]
 permissions:
