@@ -172,8 +172,14 @@ class MainActivity : Activity() {
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
-                return if (settingsPrefs.getBoolean("adblock_enabled", true)) {
-                    if (AdBlockEngine.shouldBlock(request.url.toString())) AdBlockEngine.emptyResponse() else null
+                // Only filter network subresources. Never block a page navigation,
+                // which keeps YouTube navigation and sign-in flows unaffected.
+                return if (
+                    settingsPrefs.getBoolean("adblock_enabled", true) &&
+                    !request.isForMainFrame &&
+                    AdBlockEngine.shouldBlock(request.url.toString())
+                ) {
+                    AdBlockEngine.emptyResponse()
                 } else {
                     null
                 }
