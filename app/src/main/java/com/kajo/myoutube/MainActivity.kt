@@ -4,9 +4,6 @@ import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -76,8 +73,6 @@ class MainActivity : Activity() {
     @Volatile private var videoIsPlaying = false
     @Volatile private var activityInBackground = false
     private val statusBarHandler = Handler(Looper.getMainLooper())
-    private val startupSplashHandler = Handler(Looper.getMainLooper())
-    private var startupSplashView: View? = null
     private val statusBarCheck = object : Runnable {
         override fun run() {
             updateStatusBarIconContrast()
@@ -167,57 +162,7 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
 
-        // Native startup cover masks WebView's first-frame initialization.
-        val splash = FrameLayout(this).apply {
-            isClickable = true
-            isFocusable = true
-            setBackgroundColor(Color.rgb(8, 10, 18))
-        }
-        val blurredGradient = View(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(
-                    Color.rgb(17, 24, 48),
-                    Color.rgb(55, 42, 86),
-                    Color.rgb(18, 54, 67),
-                    Color.rgb(7, 9, 16)
-                )
-            )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                setRenderEffect(
-                    RenderEffect.createBlurEffect(
-                        58f * resources.displayMetrics.density,
-                        58f * resources.displayMetrics.density,
-                        Shader.TileMode.CLAMP
-                    )
-                )
-            }
-        }
-        splash.addView(blurredGradient, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
-        splash.addView(TextView(this).apply {
-            text = "mYouTube"
-            textSize = 30f
-            letterSpacing = 0.025f
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setShadowLayer(18f, 0f, 2f, 0x66000000)
-        }, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
-        startupSplashView = splash
-        root.addView(splash, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
-        startupSplashHandler.postDelayed({
-            startupSplashView?.let { root.removeView(it) }
-            startupSplashView = null
-        }, 3_000L)
+        // No custom splash: show the AMOLED-black WebView surface immediately.
 
         // Toolbar and bottom fade are intentionally removed for a clean full-screen view.
 
@@ -1042,8 +987,6 @@ class MainActivity : Activity() {
             mediaCommandReceiverRegistered = false
         }
         statusBarHandler.removeCallbacks(statusBarCheck)
-        startupSplashHandler.removeCallbacksAndMessages(null)
-        startupSplashView = null
         runCatching { CookieManager.getInstance().flush() }
         webView.stopLoading()
         webView.destroy()
