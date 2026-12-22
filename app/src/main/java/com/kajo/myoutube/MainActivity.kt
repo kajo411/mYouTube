@@ -401,12 +401,12 @@ class MainActivity : Activity() {
             addAction(PlaybackKeepAliveService.ACTION_MEDIA_PLAY)
             addAction(PlaybackKeepAliveService.ACTION_MEDIA_PAUSE)
         }
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(mediaCommandReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(mediaCommandReceiver, filter)
-        }
+        ContextCompat.registerReceiver(
+            this,
+            mediaCommandReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         mediaCommandReceiverRegistered = true
     }
 
