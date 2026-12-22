@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-beta:
@@ -71,6 +71,28 @@ jobs:
           path: audit/debug-runtime-dependencies.txt
           if-no-files-found: error
           retention-days: 7
+      - name: Publish GitHub Beta Release
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: mYouTube Build #${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          generate_release_notes: true
+          body: |
+            ## mYouTube Beta — Build #${{ github.run_number }}
+
+            - [x] Android APK build completed
+            - [x] Android Lint completed
+            - [x] Dependency audit generated
+            - [ ] Real-device testing — pending user verification
+
+            **Commit:** ${{ github.event.head_commit.message }}
+
+            This is a Beta build. Please install and test the APK before considering it stable.
+          files: ${{ steps.name_apk.outputs.apk_path }}
+          fail_on_unmatched_files: true
       - name: Send Beta APK to Telegram
         if: ${{ github.event_name != 'pull_request' }}
         env:
