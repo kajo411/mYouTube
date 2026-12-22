@@ -1,108 +1,68 @@
 package com.kajo.myoutube
 
-import android.content.Intent
+import android.app.Activity
 import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.Gravity
 import android.view.View
-import android.webkit.CookieManager
-import android.webkit.WebChromeClient
-import android.webkit.JavascriptInterface
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Button
-import android.widget.ImageButton
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import android.widget.FrameLayout
-import com.example.liquidglass.GlassMaterial
-import com.example.liquidglass.LiquidGlassView
-import android.app.Activity
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
-import android.content.Context
-import android.content.pm.ServiceInfo
-import android.app.PictureInPictureParams
-import android.os.Build
-import android.util.Rational
 import androidx.core.content.ContextCompat
-import androidx.webkit.WebSettingsCompat
-import androidx.webkit.WebViewFeature
+import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.ContentBlocking
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoRuntimeSettings
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.MediaSession
 import com.kajo.myoutube.browser.DomainGuard
-import com.kajo.myoutube.browser.WindowGuard
-import com.kajo.myoutube.adblock.AdBlockEngine
 
 class MainActivity : Activity() {
-    private lateinit var webView: WebView
+    private lateinit var geckoView: GeckoView
+    private lateinit var session: GeckoSession
     private lateinit var offlinePanel: LinearLayout
-    private var mediaCommandReceiverRegistered = false
-    private val mediaCommandReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            val script = when (intent?.action) {
-                PlaybackKeepAliveService.ACTION_MEDIA_PLAY ->
-                    "(function(){var v=document.querySelector('video');if(v){var p=v.play();if(p&&p.catch)p.catch(function(){});}})()"
-                PlaybackKeepAliveService.ACTION_MEDIA_PAUSE ->
-                    "(function(){var v=document.querySelector('video');if(v)v.pause();})()"
-                else -> return
-            }
-            if (::webView.isInitialized) webView.evaluateJavascript(script, null)
-        }
-    }
+    private var canGoBack = false
+    private var receiverRegistered = false
+    private var activeMediaSession: MediaSession? = null
+    @Volatile private var videoIsPlaying = false
     private val settingsPrefs by lazy { getSharedPreferences("myoutube_settings", MODE_PRIVATE) }
     private val homeUrl = "https://m.youtube.com/"
-    private val darkReaderSource by lazy(LazyThreadSafetyMode.NONE) {
-        assets.open("darkreader.min.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
-    }
-    @Volatile private var videoIsPlaying = false
-    @Volatile private var activityInBackground = false
-    private val statusBarHandler = Handler(Looper.getMainLooper())
-    private val statusBarCheck = object : Runnable {
-        override fun run() {
-            updateStatusBarIconContrast()
-            statusBarHandler.postDelayed(this, 1500L)
+
+    private val mediaCommandReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                PlaybackKeepAliveService.ACTION_MEDIA_PLAY -> activeMediaSession?.play()
+                PlaybackKeepAliveService.ACTION_MEDIA_PAUSE -> activeMediaSession?.pause()
+            }
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // mYouTube runs with every built-in feature enabled; Settings is intentionally hidden.
         settingsPrefs.edit()
             .putBoolean("adblock_enabled", true)
             .putBoolean("force_dark", true)
             .putBoolean("background_playback", true)
-            .putBoolean("pip_enabled", true)
+            .putBoolean("pip_enabled", false)
             .apply()
-        // Start with an opaque native surface before the webpage provides its own color.
         window.statusBarColor = Color.BLACK
-        setStatusBarDarkIcons(false)
-        // Parse the large optional host list off the UI thread so the first frame is not blocked.
-        Thread({
-            AdBlockEngine.loadHaGeZiBlocklist(assets)
-        }, "mYouTube-AdBlockInit").apply {
-            isDaemon = true
-            start()
-        }
+        setStatusBarDarkIcons()
         buildUi()
-        configureWebView()
+        initializeGecko()
         registerMediaCommandReceiver()
-        if (savedInstanceState != null) {
-            val restored = webView.restoreState(savedInstanceState)
-            if (restored == null) restoreLastPage()
-        } else {
-            restoreLastPage()
-        }
+        restoreLastPage()
     }
 
     private fun buildUi() {
@@ -112,17 +72,10 @@ class MainActivity : Activity() {
             clipChildren = false
             clipToPadding = false
         }
-
-        // Keep YouTube edge-to-edge behind the bottom navigation treatment.
-        webView = WebView(this).apply {
-            setBackgroundColor(Color.BLACK)
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        }
-        root.addView(webView, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
+        geckoView = GeckoView(this).apply { setBackgroundColor(Color.BLACK) }
+        root.addView(geckoView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
         ))
-
         offlinePanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -143,290 +96,119 @@ class MainActivity : Activity() {
             })
         }
         root.addView(offlinePanel, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
         ))
-
-        // Toolbar and bottom fade are intentionally removed for a clean full-screen view.
-
         setContentView(root)
     }
 
-    override fun onResume() {
-        super.onResume()
-        activityInBackground = false
-        statusBarHandler.removeCallbacks(statusBarCheck)
-        statusBarHandler.post(statusBarCheck)
-        updateStatusBarIconContrast()
-        if (::webView.isInitialized) {
-            applyPlaybackAndDarkSettings()
-            if (settingsPrefs.getBoolean("request_pip", false)) {
-                settingsPrefs.edit().putBoolean("request_pip", false).apply()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                    settingsPrefs.getBoolean("pip_enabled", true)
-                ) {
-                    enterPipWithDetectedVideo()
-                }
-            }
+    private fun initializeGecko() {
+        val runtime = geckoRuntime ?: run {
+            val blocking = ContentBlocking.Settings.Builder()
+                .enhancedTrackingProtectionLevel(ContentBlocking.EtpLevel.STRICT)
+                .build()
+            val runtimeSettings = GeckoRuntimeSettings.Builder()
+                .contentBlocking(blocking)
+                .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_DARK)
+                .build()
+            GeckoRuntime.create(applicationContext, runtimeSettings).also { geckoRuntime = it }
         }
-    }
 
-
-    private fun configureWebView() {
-        CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
-        webView.settings.javaScriptEnabled = true
-        webView.settings.mediaPlaybackRequiresUserGesture = !settingsPrefs.getBoolean("background_playback", true)
-        webView.addJavascriptInterface(PlaybackBridge(), "MyoutubePlayback")
-        // Use Android's default sans-serif as the WebView generic font fallback.
-        webView.settings.setStandardFontFamily("sans-serif")
-        webView.settings.setSansSerifFontFamily("sans-serif")
-        webView.settings.domStorageEnabled = true
-        webView.settings.loadsImagesAutomatically = true
-        webView.settings.setSupportMultipleWindows(false)
-        webView.settings.javaScriptCanOpenWindowsAutomatically = false
-        webView.settings.allowFileAccess = false
-        webView.settings.allowContentAccess = false
-        webView.webChromeClient = WebChromeClient()
-        webView.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
-                // Only filter network subresources. Never block a page navigation,
-                // which keeps YouTube navigation and sign-in flows unaffected.
-                // AdBlock is mandatory for every request, including top-level ad redirects.
-                return if (AdBlockEngine.shouldBlock(request.url.toString())) {
-                    AdBlockEngine.emptyResponse()
-                } else null
-            }
-
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val uri = request.url
-                if (uri.scheme != "https") return true
-                val host = uri.host ?: return true
+        session = GeckoSession()
+        session.setContentDelegate(object : GeckoSession.ContentDelegate {})
+        session.setNavigationDelegate(object : GeckoSession.NavigationDelegate {
+            override fun onLoadRequest(
+                session: GeckoSession,
+                request: GeckoSession.NavigationDelegate.LoadRequest
+            ): GeckoResult<AllowOrDeny>? {
+                val uri = runCatching { Uri.parse(request.uri) }.getOrNull()
+                    ?: return GeckoResult.deny()
+                val host = uri.host.orEmpty().lowercase()
+                if (uri.scheme != "https") return GeckoResult.deny()
                 if (DomainGuard.isGoogleSignIn(host)) {
                     openExternalSignIn(uri)
-                    return true
+                    return GeckoResult.deny()
                 }
-                return !DomainGuard.isAllowed(host)
+                if (!DomainGuard.isAllowed(host)) return GeckoResult.deny()
+                return null
             }
 
-            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                persistLastPage(url)
-                offlinePanel.visibility = View.GONE
-                webView.visibility = View.VISIBLE
-                updateStatusBarIconContrast()
+            override fun onCanGoBack(session: GeckoSession, value: Boolean) {
+                canGoBack = value
             }
 
-            override fun onPageFinished(view: WebView, url: String) {
-                applySystemFontToWebPage(url)
-                applyDarkReaderToPage(url)
-                applyAdBlockCosmetics(url)
-                installPlaybackLifecycleHooks(url)
-                installBackgroundPlaybackCompatibility(url)
-                updatePipParamsFromVideo()
-                updateStatusBarIconContrast()
-            }
-
-            override fun onReceivedError(
-                view: WebView,
-                request: WebResourceRequest,
-                error: WebResourceError
+            override fun onLocationChange(
+                session: GeckoSession,
+                url: String?,
+                perms: List<GeckoSession.PermissionDelegate.ContentPermission>,
+                hasUserGesture: Boolean
             ) {
-                if (request.isForMainFrame && !hasInternet()) showOffline()
+                url?.let(::persistLastPage)
             }
-        }
-        webView.setDownloadListener { _, _, _, _, _ ->
-            Toast.makeText(this, "Unduhan dinonaktifkan di mode kiosk.", Toast.LENGTH_SHORT).show()
-        }
-        WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, true)
-        applyPlaybackAndDarkSettings()
-        webView.setOnCreateContextMenuListener { menu, _, _ -> menu.clear() }
-        WindowGuard.disablePopups(webView)
-        webView.setBackgroundColor(NativeUi.surface(this))
-        webView.visibility = View.VISIBLE
-        WebView.setWebContentsDebuggingEnabled(false)
-        webView.setInitialScale(0)
-        webView.settings.userAgentString = webView.settings.userAgentString
-    }
-
-    /**
-     * Applies the device UI font to YouTube text while preserving icon and SVG fonts.
-     * The injected stylesheet also styles elements added later by YouTube's dynamic UI.
-     */
-    private fun applySystemFontToWebPage(url: String) {
-        val host = Uri.parse(url).host.orEmpty().lowercase()
-        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
-
-        val script = """
-            (function() {
-              var styleId = 'myoutube-system-font';
-              var css = 'body, body *:not(yt-icon):not(yt-icon *):not(.material-icons):not([class*="icon"]):not(svg):not(svg *) {' +
-                'font-family: system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif !important;' +
-              '}';
-              var style = document.getElementById(styleId);
-              if (!style) {
-                style = document.createElement('style');
-                style.id = styleId;
-                (document.head || document.documentElement).appendChild(style);
-              }
-              style.textContent = css;
-            })();
-        """.trimIndent()
-        webView.evaluateJavascript(script, null)
-    }
-
-    /**
-     * Hides known YouTube ad placements in the page UI. This complements network
-     * filtering; it cannot guarantee removal of ads stitched into video streams.
-     */
-    private fun applyAdBlockCosmetics(url: String) {
-        val host = Uri.parse(url).host.orEmpty().lowercase()
-        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
-
-        val script = """
-            (function() {
-              if (window.__myoutubeAdBlockInstalled) return;
-              window.__myoutubeAdBlockInstalled = true;
-              var css = [
-                '.video-ads', '.ytp-ad-module', '.ytp-ad-overlay-container',
-                '.ytp-ad-overlay-slot', '.ytp-ad-player-overlay', '.ytp-ad-image-overlay',
-                '.ytp-ad-text-overlay', '.ytp-ad-skip-button-container', '#player-ads',
-                'ytd-display-ad-renderer', 'ytd-promoted-sparkles-web-renderer',
-                'ytd-ad-slot-renderer', 'ytd-in-feed-ad-layout-renderer',
-                'ytd-banner-promo-renderer', 'ytd-mealbar-promo-renderer',
-                'ytd-statement-banner-renderer', 'ytm-promoted-sparkles-web-renderer',
-                'ytm-companion-slot', 'ytm-ad', 'ytm-promoted-video-renderer',
-                'ytm-promoted-sparkles-text-search-renderer'
-              ].join(',') + '{display:none!important;visibility:hidden!important;max-height:0!important}';
-              function installStyle() {
-                var style = document.getElementById('myoutube-adblock-style');
-                if (!style) {
-                  style = document.createElement('style');
-                  style.id = 'myoutube-adblock-style';
-                  (document.head || document.documentElement).appendChild(style);
+        })
+        session.setProgressDelegate(object : GeckoSession.ProgressDelegate {
+            override fun onPageStart(session: GeckoSession, url: String) {
+                runOnUiThread {
+                    offlinePanel.visibility = View.GONE
+                    geckoView.visibility = View.VISIBLE
+                    setStatusBarDarkIcons()
+                    persistLastPage(url)
                 }
-                if (style.textContent !== css) style.textContent = css;
-              }
-              installStyle();
-              new MutationObserver(function() {
-                if (!document.getElementById('myoutube-adblock-style')) installStyle();
-              }).observe(document.documentElement, { childList: true, subtree: true });
-            })();
-        """.trimIndent()
-        webView.evaluateJavascript(script, null)
-    }
+            }
 
-    private fun installPlaybackLifecycleHooks(url: String) {
-        val host = Uri.parse(url).host.orEmpty().lowercase()
-        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
-        val enabled = settingsPrefs.getBoolean("background_playback", true)
-        val script = """
-            (function() {
-              if (window.__myoutubePlaybackHooks) return;
-              window.__myoutubePlaybackHooks = true;
-              document.addEventListener('play', function(e) {
-                if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
-                  window.MyoutubePlayback.onPlay();
-                }
-              }, true);
-              document.addEventListener('pause', function(e) {
-                if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
-                  window.MyoutubePlayback.onPause();
-                }
-              }, true);
-              document.addEventListener('ended', function(e) {
-                if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
-                  window.MyoutubePlayback.onPause();
-                }
-              }, true);
-            })();
-        """.trimIndent()
-        if (enabled) webView.evaluateJavascript(script, null)
-        else stopPlaybackKeepAlive()
-    }
-
-    /**
-     * Keeps YouTube's page lifecycle visible while Android backgrounds the WebView.
-     * Adapted from alkisqwe/Youtube-Background (CC0-1.0).
-     */
-    private fun installBackgroundPlaybackCompatibility(url: String) {
-        if (!settingsPrefs.getBoolean("background_playback", true)) return
-        val host = Uri.parse(url).host.orEmpty().lowercase()
-        if (host != "youtube.com" && !host.endsWith(".youtube.com") &&
-            host != "youtube-nocookie.com" && !host.endsWith(".youtube-nocookie.com")
-        ) return
-
-        val script = """
-            (function() {
-              if (window.__myoutubeBackgroundCompatibility) return;
-              window.__myoutubeBackgroundCompatibility = true;
-
-              // Android WebView can report the document as hidden when the app is backgrounded.
-              try {
-                Object.defineProperties(document, {
-                  hidden: { configurable: true, get: function() { return false; } },
-                  visibilityState: { configurable: true, get: function() { return 'visible'; } }
-                });
-              } catch (error) {
-                console.warn('mYouTube: visibility override unavailable', error);
-              }
-
-              // Prevent page listeners from pausing media solely due to a visibility transition.
-              function suppressBackgroundVisibility(event) {
-                event.stopImmediatePropagation();
-                event.stopPropagation();
-              }
-              document.addEventListener('visibilitychange', suppressBackgroundVisibility, true);
-              window.addEventListener('visibilitychange', suppressBackgroundVisibility, true);
-              document.addEventListener('freeze', suppressBackgroundVisibility, true);
-              window.addEventListener('freeze', suppressBackgroundVisibility, true);
-
-              // Keep YouTube's activity watchdog alive using the same lightweight Alt-key pulse
-              // used by the upstream extension. This does not synthesize touch or click input.
-              function sendAltPulse() {
-                [ 'keydown', 'keyup' ].forEach(function(type) {
-                  document.dispatchEvent(new KeyboardEvent(type, {
-                    bubbles: true,
-                    cancelable: true,
-                    key: 'Alt',
-                    code: 'AltLeft',
-                    keyCode: 18,
-                    which: 18
-                  }));
-                });
-              }
-              function schedulePulse() {
-                var jitter = Math.floor(Math.random() * 10000) - 5000;
-                window.setTimeout(function() {
-                  sendAltPulse();
-                  schedulePulse();
-                }, Math.max(60000 + jitter, 1000));
-              }
-              schedulePulse();
-            })();
-        """.trimIndent()
-        webView.evaluateJavascript(script, null)
+            override fun onPageStop(session: GeckoSession, success: Boolean) {
+                if (!success && !hasInternet()) runOnUiThread { showOffline() }
+            }
+        })
+        session.setMediaSessionDelegate(object : MediaSession.Delegate {
+            override fun onActivated(session: GeckoSession, mediaSession: MediaSession) {
+                activeMediaSession = mediaSession
+            }
+            override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
+                if (activeMediaSession === mediaSession) activeMediaSession = null
+            }
+            override fun onMetadata(session: GeckoSession, mediaSession: MediaSession, meta: MediaSession.Metadata) {
+                updateMediaSessionMetadata(
+                    meta.title?.takeIf { it.isNotBlank() } ?: "YouTube",
+                    meta.artist?.takeIf { it.isNotBlank() } ?: "mYouTube",
+                    0L
+                )
+            }
+            override fun onPlay(session: GeckoSession, mediaSession: MediaSession) {
+                videoIsPlaying = true
+                startPlaybackKeepAlive()
+                updateMediaPlaybackState(true)
+                session.setActive(true)
+            }
+            override fun onPause(session: GeckoSession, mediaSession: MediaSession) {
+                videoIsPlaying = false
+                updateMediaPlaybackState(false)
+            }
+            override fun onStop(session: GeckoSession, mediaSession: MediaSession) {
+                videoIsPlaying = false
+                updateMediaPlaybackState(false)
+            }
+        })
+        session.open(runtime)
+        geckoView.setSession(session)
+        session.setActive(true)
+        session.setFocused(true)
     }
 
     private fun registerMediaCommandReceiver() {
-        if (mediaCommandReceiverRegistered) return
+        if (receiverRegistered) return
         val filter = IntentFilter().apply {
             addAction(PlaybackKeepAliveService.ACTION_MEDIA_PLAY)
             addAction(PlaybackKeepAliveService.ACTION_MEDIA_PAUSE)
         }
-        ContextCompat.registerReceiver(
-            this,
-            mediaCommandReceiver,
-            filter,
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        )
-        mediaCommandReceiverRegistered = true
+        ContextCompat.registerReceiver(this, mediaCommandReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        receiverRegistered = true
     }
 
     private fun updateMediaPlaybackState(playing: Boolean) {
         val intent = Intent(this, PlaybackKeepAliveService::class.java)
             .setAction(PlaybackKeepAliveService.ACTION_STATE)
             .putExtra(PlaybackKeepAliveService.EXTRA_PLAYING, playing)
-        try { startService(intent) } catch (_: Exception) { }
+        runCatching { startService(intent) }
     }
 
     private fun updateMediaSessionMetadata(title: String, artist: String, durationMs: Long) {
@@ -435,246 +217,21 @@ class MainActivity : Activity() {
             .putExtra(PlaybackKeepAliveService.EXTRA_TITLE, title.take(180))
             .putExtra(PlaybackKeepAliveService.EXTRA_ARTIST, artist.take(120))
             .putExtra(PlaybackKeepAliveService.EXTRA_DURATION, durationMs.coerceAtLeast(0L))
-        try {
-            startService(intent)
-        } catch (_: Exception) {
-            // Metadata is best-effort; the playback foreground service owns session state.
-        }
-    }
-
-    inner class PlaybackBridge {
-        @JavascriptInterface fun onMetadata(title: String?, artist: String?, durationMs: Double) {
-            runOnUiThread {
-                if (!settingsPrefs.getBoolean("background_playback", true)) return@runOnUiThread
-                updateMediaSessionMetadata(
-                    title?.takeIf { it.isNotBlank() } ?: "YouTube",
-                    artist?.takeIf { it.isNotBlank() } ?: "mYouTube",
-                    durationMs.toLong()
-                )
-            }
-        }
-        @JavascriptInterface fun onPlay() {
-            runOnUiThread {
-                if (!settingsPrefs.getBoolean("background_playback", true)) return@runOnUiThread
-                videoIsPlaying = true
-                startPlaybackKeepAlive()
-                webView.evaluateJavascript(
-                    "(function(){var v=document.querySelector('video');var t=document.querySelector('h1')?.textContent||document.title||'YouTube';var c=document.querySelector('#owner-name a, ytm-slim-owner-renderer a, .ytp-title-link')?.textContent||'YouTube';MyoutubePlayback.onMetadata(t,c,v&&isFinite(v.duration)?v.duration*1000:0);})()",
-                    null
-                )
-                updatePipParamsFromVideo()
-            }
-        }
-        @JavascriptInterface fun onPause() {
-            runOnUiThread {
-                if (activityInBackground && settingsPrefs.getBoolean("background_playback", true)) {
-                    startPlaybackKeepAlive()
-                    webView.postDelayed({
-                        if (activityInBackground && settingsPrefs.getBoolean("background_playback", true)) {
-                            webView.evaluateJavascript(
-                                "(function(){var v=document.querySelector('video');if(v&&v.paused&&!v.ended){var p=v.play();if(p&&p.catch)p.catch(function(){});}})()",
-                                null
-                            )
-                        }
-                    }, 450L)
-                } else {
-                    videoIsPlaying = false
-                    // Keep the paused media session available so the notification can resume playback.
-                    updateMediaPlaybackState(false)
-                }
-                updatePipParamsFromVideo()
-            }
-        }
+        runCatching { startService(intent) }
     }
 
     private fun startPlaybackKeepAlive() {
-        val intent = Intent(this, PlaybackKeepAliveService::class.java)
-            .setAction(PlaybackKeepAliveService.ACTION_START)
+        val intent = Intent(this, PlaybackKeepAliveService::class.java).setAction(PlaybackKeepAliveService.ACTION_START)
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent)
-            else startService(intent)
-        } catch (_: Exception) {
-            // Android may reject background service starts; foreground playback remains best effort.
-        }
-    }
-
-    private fun stopPlaybackKeepAlive() {
-        val intent = Intent(this, PlaybackKeepAliveService::class.java)
-            .setAction(PlaybackKeepAliveService.ACTION_STOP)
-        try { startService(intent) } catch (_: Exception) { stopService(intent) }
-    }
-
-    private fun updatePipParamsFromVideo() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !settingsPrefs.getBoolean("pip_enabled", true)) return
-        webView.evaluateJavascript(
-            "(function(){var v=document.querySelector('video');return v&&v.videoWidth>0&&v.videoHeight>0?(v.videoWidth+'/'+v.videoHeight):'16/9';})()"
-        ) { value ->
-            val ratioText = value?.trim()?.trim('"') ?: "16/9"
-            val parts = ratioText.split('/')
-            val width = parts.getOrNull(0)?.toIntOrNull() ?: 16
-            val height = parts.getOrNull(1)?.toIntOrNull() ?: 9
-            val ratio = (width.toFloat() / height.coerceAtLeast(1)).coerceIn(1f / 2.39f, 2.39f)
-            val builder = PictureInPictureParams.Builder()
-                .setAspectRatio(Rational((ratio * 1000).toInt().coerceAtLeast(1), 1000))
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                // Manual entry lets the WebView prepare the video-only PiP layout first.
-                builder.setSeamlessResizeEnabled(true)
-                builder.setAutoEnterEnabled(false)
-            }
-            setPictureInPictureParams(builder.build())
-        }
-    }
-
-    private fun enterPipWithDetectedVideo() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-            !settingsPrefs.getBoolean("pip_enabled", true) ||
-            isInPictureInPictureMode
-        ) return
-
-        // Keep PiP native and deliberately simple. Injecting page-wide CSS into a
-        // WebView immediately before PiP can destabilize the renderer on some devices.
-        val script = "(function(){var v=document.querySelector('video');return v&&v.videoWidth>0&&v.videoHeight>0?(v.videoWidth+'/'+v.videoHeight):'no-video';})()"
-        webView.evaluateJavascript(script) { value ->
-            val ratioText = value?.trim()?.trim('"') ?: "no-video"
-            if (ratioText == "no-video") return@evaluateJavascript
-
-            val parts = ratioText.split('/')
-            val width = parts.getOrNull(0)?.toIntOrNull() ?: 16
-            val height = parts.getOrNull(1)?.toIntOrNull() ?: 9
-            val ratio = (width.toFloat() / height.coerceAtLeast(1)).coerceIn(1f / 2.39f, 2.39f)
-            val params = PictureInPictureParams.Builder()
-                .setAspectRatio(Rational((ratio * 1000).toInt().coerceAtLeast(1), 1000))
-                .apply {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        setSeamlessResizeEnabled(true)
-                        setAutoEnterEnabled(false)
-                    }
-                }
-                .build()
-
-            runCatching {
-                if (!isFinishing && !isDestroyed && !isInPictureInPictureMode) {
-                    enterPictureInPictureMode(params)
-                }
-            }
-        }
-    }
-
-    override fun onPictureInPictureModeChanged(
-        isInPictureInPictureMode: Boolean,
-        newConfig: android.content.res.Configuration
-    ) {
-        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        // Do not mutate the YouTube DOM while Android is changing window modes.
-        // The WebView remains untouched, avoiding the previous renderer crash path.
-    }
-
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            settingsPrefs.getBoolean("pip_enabled", true) &&
-            videoIsPlaying &&
-            !isInPictureInPictureMode
-        ) {
-            enterPipWithDetectedVideo()
-        }
-    }
-
-    private fun applyPlaybackAndDarkSettings() {
-        webView.settings.mediaPlaybackRequiresUserGesture =
-            !settingsPrefs.getBoolean("background_playback", true)
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
-            // Dark Reader is the only page dark-mode engine; prevent WebView double-inversion.
-            WebSettingsCompat.setForceDark(webView.settings, WebSettingsCompat.FORCE_DARK_OFF)
-        }
-    }
-
-    /**
-     * Runs the official Dark Reader API inside YouTube's WebView document.
-     * The engine is bundled locally by CI, so page styling does not depend on a CDN.
-     */
-    private fun applyDarkReaderToPage(url: String) {
-        if (!settingsPrefs.getBoolean("force_dark", true)) return
-        val host = Uri.parse(url).host.orEmpty().lowercase()
-        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
-
-        try {
-            val script = """
-                (function() {
-                  if (window.__myoutubeDarkReaderEnabled) return;
-                  try {
-                    ${darkReaderSource}
-                    if (!window.DarkReader || typeof window.DarkReader.enable !== 'function') return;
-                    window.DarkReader.enable({
-                      mode: 1,
-                      brightness: 100,
-                      contrast: 90,
-                      sepia: 0,
-                      darkSchemeBackgroundColor: '#000000',
-                      darkSchemeTextColor: '#ffffff',
-                      darkSchemeBorderColor: '#222222',
-                      darkSchemeScrollbarColor: '#333333',
-                      darkSchemeSelectionColor: '#264f78'
-                    });
-                    document.documentElement.style.colorScheme = 'dark';
-                    var blackStyleId = 'myoutube-amoled-black';
-                    var blackCss = 'html,body,ytm-app,ytm-browse,ytm-mobile-topbar-renderer,ytm-single-column-watch-next-results-renderer,#page-manager,#content,ytd-app,ytd-page-manager,ytd-browse,ytd-watch-flexy,ytd-two-column-browse-results-renderer{background-color:#000!important;}ytm-app,ytd-app{--yt-spec-base-background:#000!important;--yt-spec-raised-background:#000!important;--yt-spec-menu-background:#080808!important;--yt-spec-general-background-a:#000!important;--yt-spec-general-background-b:#000!important;--yt-spec-general-background-c:#000!important;}';
-                    function installBlackSurface() {
-                      var style = document.getElementById(blackStyleId);
-                      if (!style) {
-                        style = document.createElement('style');
-                        style.id = blackStyleId;
-                        (document.head || document.documentElement).appendChild(style);
-                      }
-                      if (style.textContent !== blackCss) style.textContent = blackCss;
-                    }
-                    installBlackSurface();
-                    if (!window.__myoutubeAmoledObserver && document.documentElement) {
-                      window.__myoutubeAmoledObserver = new MutationObserver(installBlackSurface);
-                      window.__myoutubeAmoledObserver.observe(document.documentElement, {childList:true,subtree:true});
-                    }
-                    window.__myoutubeDarkReaderEnabled = true;
-                  } catch (error) {
-                    console.warn('mYouTube: Dark Reader could not be enabled', error);
-                  }
-                })();
-            """.trimIndent()
-            webView.evaluateJavascript(script, null)
-        } catch (error: Exception) {
-            android.util.Log.w("mYouTube", "Unable to load bundled Dark Reader", error)
-        }
-    }
-
-    /** Keep the system status bar solid black with light icons. */
-    private fun updateStatusBarIconContrast() {
-        window.statusBarColor = Color.BLACK
-        setStatusBarDarkIcons(false)
-    }
-
-    private fun setStatusBarDarkIcons(useDarkIcons: Boolean) {
-        val decor = window.decorView
-        val flags = decor.systemUiVisibility
-        val lightFlag = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        decor.systemUiVisibility = if (useDarkIcons) {
-            flags or lightFlag
-        } else {
-            flags and lightFlag.inv()
-        }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+        } catch (_: Exception) { }
     }
 
     private fun openExternalSignIn(uri: Uri) {
         try {
-            // Google authentication must run in the user's browser profile.
-            // Chrome Custom Tabs shares that browser session without exposing
-            // Google credentials or copying cookies into this app's WebView.
-            val customTab = androidx.browser.customtabs.CustomTabsIntent.Builder()
-                .setShowTitle(false)
-                .build()
-            customTab.launchUrl(this, uri)
+            androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(false).build().launchUrl(this, uri)
         } catch (_: Exception) {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, uri))
-            } catch (_: Exception) {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure {
                 Toast.makeText(this, "A browser for Google sign-in could not be opened.", Toast.LENGTH_LONG).show()
             }
         }
@@ -685,91 +242,94 @@ class MainActivity : Activity() {
         val host = uri.host.orEmpty().lowercase()
         if (uri.scheme == "https" && DomainGuard.isAllowed(host) &&
             (host == "youtube.com" || host.endsWith(".youtube.com"))
-        ) {
-            settingsPrefs.edit().putString("last_page_url", uri.toString()).apply()
-        }
+        ) settingsPrefs.edit().putString("last_page_url", uri.toString()).apply()
     }
 
     private fun restoreLastPage() {
         val saved = settingsPrefs.getString("last_page_url", null)
         val uri = saved?.let { runCatching { Uri.parse(it) }.getOrNull() }
         val host = uri?.host.orEmpty().lowercase()
-        if (uri != null && uri.scheme == "https" && DomainGuard.isAllowed(host) &&
+        val target = if (uri != null && uri.scheme == "https" && DomainGuard.isAllowed(host) &&
             (host == "youtube.com" || host.endsWith(".youtube.com"))
-        ) {
-            loadUrl(uri.toString())
-        } else {
-            loadHome()
-        }
+        ) uri.toString() else homeUrl
+        loadUrl(target)
     }
 
-    private fun loadHome() = loadUrl(homeUrl)
-
     private fun loadHomeOrCurrent() {
-        if (!hasInternet()) {
-            showOffline()
-            return
-        }
-        val current = webView.url
-        if (current != null && DomainGuard.isAllowed(Uri.parse(current).host.orEmpty())) {
-            webView.reload()
-        } else loadHome()
+        if (!hasInternet()) { showOffline(); return }
+        if (session.isOpen) session.reload() else loadUrl(homeUrl)
     }
 
     private fun loadUrl(url: String) {
-        if (!hasInternet()) {
-            showOffline()
-            return
+        if (!hasInternet()) { showOffline(); return }
+        if (!session.isOpen) {
+            session.open(geckoRuntime ?: return)
+            geckoView.setSession(session)
         }
-        webView.loadUrl(url)
+        session.loadUri(url)
     }
 
     private fun showOffline() {
-        webView.visibility = View.GONE
+        geckoView.visibility = View.GONE
         offlinePanel.visibility = View.VISIBLE
-        // Match system icon contrast to the native offline surface.
-        setStatusBarDarkIcons(false)
+        setStatusBarDarkIcons()
     }
 
     private fun hasInternet(): Boolean {
-        val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(network) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = manager.activeNetwork ?: return false
+        val capabilities = manager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        webView.saveState(outState)
-        super.onSaveInstanceState(outState)
+    private fun setStatusBarDarkIcons() {
+        window.statusBarColor = Color.BLACK
+        val decor = window.decorView
+        decor.systemUiVisibility = decor.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::session.isInitialized && session.isOpen) {
+            session.setActive(true)
+            session.setFocused(true)
+        }
+        setStatusBarDarkIcons()
+    }
+
+    override fun onPause() {
+        if (::session.isInitialized && session.isOpen) {
+            session.setFocused(false)
+            session.setActive(videoIsPlaying)
+            session.flushSessionState()
+        }
+        super.onPause()
     }
 
     override fun onBackPressed() {
         if (offlinePanel.visibility == View.VISIBLE) {
             offlinePanel.visibility = View.GONE
-            webView.visibility = View.VISIBLE
-        } else if (webView.canGoBack()) {
-            webView.goBack()
+            geckoView.visibility = View.VISIBLE
+        } else if (canGoBack) {
+            session.goBack()
         } else {
-            // Keep the WebView and its current YouTube page alive when leaving
-            // from the root page. The launcher can bring this same task back.
             moveTaskToBack(true)
         }
     }
 
-    override fun onPause() {
-        activityInBackground = true
-        statusBarHandler.removeCallbacks(statusBarCheck)
-        super.onPause()
+    override fun onDestroy() {
+        if (receiverRegistered) {
+            runCatching { unregisterReceiver(mediaCommandReceiver) }
+            receiverRegistered = false
+        }
+        if (::session.isInitialized && session.isOpen) {
+            session.setActive(false)
+            session.close()
+        }
+        super.onDestroy()
     }
 
-    override fun onDestroy() {
-        if (mediaCommandReceiverRegistered) {
-            runCatching { unregisterReceiver(mediaCommandReceiver) }
-            mediaCommandReceiverRegistered = false
-        }
-        statusBarHandler.removeCallbacks(statusBarCheck)
-        webView.stopLoading()
-        webView.destroy()
-        super.onDestroy()
+    companion object {
+        @Volatile private var geckoRuntime: GeckoRuntime? = null
     }
 }

@@ -11,9 +11,7 @@
         android:label="mYouTube"
         android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <receiver
-            android:name=".MediaActionReceiver"
-            android:exported="false" />
+        <receiver android:name=".MediaActionReceiver" android:exported="false" />
         <service
             android:name=".PlaybackKeepAliveService"
             android:exported="false"
@@ -22,7 +20,7 @@
             android:name=".MainActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout"
             android:exported="true"
-            android:supportsPictureInPicture="true">
+            android:windowSoftInputMode="stateUnspecified|adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

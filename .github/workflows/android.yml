@@ -43,15 +43,15 @@ jobs:
       - name: Bundle official Dark Reader engine
         run: |
           npm install --prefix /tmp/myoutube-darkreader --no-audit --no-fund --ignore-scripts darkreader@4.9.135
-          mkdir -p app/src/main/assets
-          cp /tmp/myoutube-darkreader/node_modules/darkreader/darkreader.js app/src/main/assets/darkreader.min.js
-          test -s app/src/main/assets/darkreader.min.js
+          mkdir -p app/src/main/assets/web_extensions/myoutube
+          cp /tmp/myoutube-darkreader/node_modules/darkreader/darkreader.js app/src/main/assets/web_extensions/myoutube/darkreader.min.js
+          test -s app/src/main/assets/web_extensions/myoutube/darkreader.min.js
       - name: Fetch and prepare HaGeZi Multi PRO host rules
         run: |
-          mkdir -p app/src/main/assets
+          mkdir -p app/src/main/assets/web_extensions/myoutube
           curl --fail --location --silent --show-error --retry 3 --retry-all-errors https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt --output /tmp/hagezi-pro.txt
-          awk 'substr($0,1,2)=="||" && substr($0,length($0),1)=="^" { domain=substr($0,3,length($0)-3); if (domain ~ /^[A-Za-z0-9.-]+$/) print tolower(domain) }' /tmp/hagezi-pro.txt | LC_ALL=C sort -u > app/src/main/assets/hagezi-pro-domains.txt
-          test "$(wc -l < app/src/main/assets/hagezi-pro-domains.txt)" -gt 10000
+          awk 'substr($0,1,2)=="||" && substr($0,length($0),1)=="^" { domain=substr($0,3,length($0)-3); if (domain ~ /^[A-Za-z0-9.-]+$/) print tolower(domain) }' /tmp/hagezi-pro.txt | LC_ALL=C sort -u > app/src/main/assets/web_extensions/myoutube/hagezi-pro-domains.txt
+          test "$(wc -l < app/src/main/assets/web_extensions/myoutube/hagezi-pro-domains.txt)" -gt 10000
       - name: Calculate version and Android version code
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         id: version
