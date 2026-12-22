@@ -154,8 +154,7 @@
       "ytm-slim-video-metadata-section-renderer h1",
       "ytm-video-primary-info-renderer h1",
       "ytm-watch-metadata h1",
-      "h1.title",
-      "ytm-video-with-context-renderer .media-item-headline"
+      "h1.title"
     ];
     var nodes = document.querySelectorAll(selectors.join(","));
     for (var i = 0; i < nodes.length; i++) {
@@ -165,7 +164,7 @@
         node.dataset.myoutubeDeArrowTitle = "1";
         node.dataset.myoutubeOriginalTitle = node.textContent;
       }
-      node.textContent = choice.title;
+      if (node.textContent.trim() !== choice.title) node.textContent = choice.title;
     }
     if (document.title && !document.title.startsWith(choice.title)) {
       document.title = choice.title + " - YouTube";
@@ -175,6 +174,27 @@
   function videoIdFromAnchor(anchor) {
     if (!anchor) return "";
     return videoIdFromUrl(anchor.href || anchor.getAttribute("href") || "");
+  }
+
+  async function applyFeedTitle(anchor, id) {
+    var branding = await getBranding(id);
+    if (!anchor || !anchor.isConnected) return;
+    var choice = trustedChoice(branding && branding.titles);
+    if (!choice || !choice.title) return;
+    var card = anchor.closest(
+      "ytm-video-with-context-renderer,ytm-compact-video-renderer,ytm-rich-item-renderer," +
+      "ytd-rich-item-renderer,ytd-video-renderer,ytm-reel-item-renderer"
+    ) || anchor.parentElement;
+    if (!card) return;
+    var titleNode = card.querySelector(
+      ".media-item-headline,.compact-media-item-headline,#video-title,h3"
+    );
+    if (!titleNode || titleNode.closest("a") && titleNode.closest("a") !== anchor) return;
+    if (!titleNode.dataset.myoutubeDeArrowTitle) {
+      titleNode.dataset.myoutubeDeArrowTitle = "1";
+      titleNode.dataset.myoutubeOriginalTitle = titleNode.textContent || "";
+    }
+    if (titleNode.textContent.trim() !== choice.title) titleNode.textContent = choice.title;
   }
 
   async function applyFeedThumbnail(anchor, img, id) {
@@ -216,6 +236,7 @@
       var img = anchor.querySelector("img");
       if (!img) continue;
       count++;
+      applyFeedTitle(anchor, cardId);
       applyFeedThumbnail(anchor, img, cardId);
     }
   }
