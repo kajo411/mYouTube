@@ -57,6 +57,13 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // mYouTube runs with every built-in feature enabled; Settings is intentionally hidden.
+        settingsPrefs.edit()
+            .putBoolean("adblock_enabled", true)
+            .putBoolean("force_dark", true)
+            .putBoolean("background_playback", true)
+            .putBoolean("pip_enabled", true)
+            .apply()
         // Start with an opaque native surface before the webpage provides its own color.
         window.statusBarColor = Color.BLACK
         setStatusBarDarkIcons(false)
@@ -106,9 +113,6 @@ class MainActivity : Activity() {
         }
         action("reload", R.drawable.ic_refresh, "Muat ulang") { loadHomeOrCurrent() }
         action("home", R.drawable.ic_home, "Beranda") { loadHome() }
-        action("settings", R.drawable.ic_settings, "Setelan") {
-            startActivity(Intent(this, SettingsActivity::class.java))
-        }
         val glassToolbar = LiquidGlassView(this).apply {
             material = GlassMaterial.REGULAR
             cornerRadius = 28f * resources.displayMetrics.density

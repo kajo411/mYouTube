@@ -16,9 +16,6 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
         <activity
-            android:name=".SettingsActivity"
-            android:exported="false" />
-        <activity
             android:name=".MainActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
             android:exported="true"
