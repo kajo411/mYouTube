@@ -46,6 +46,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Start with an opaque native surface before the webpage provides its own color.
+        window.statusBarColor = NativeUi.surface(this)
         buildUi()
         configureWebView()
         if (savedInstanceState == null) loadHome() else webView.restoreState(savedInstanceState)
