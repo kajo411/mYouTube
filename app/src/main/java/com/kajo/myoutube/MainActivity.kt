@@ -332,7 +332,7 @@ class MainActivity : Activity() {
         else stopPlaybackKeepAlive()
     }
 
-    private inner class PlaybackBridge {
+    inner class PlaybackBridge {
         @JavascriptInterface fun onPlay() {
             runOnUiThread {
                 if (!settingsPrefs.getBoolean("background_playback", true)) return@runOnUiThread
