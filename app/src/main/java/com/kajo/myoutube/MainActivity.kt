@@ -42,7 +42,7 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import androidx.webkit.WebViewCompat
 import com.kajo.myoutube.browser.DomainGuard
-import com.kajo.myoutube.extensions.EmbeddedExtensionManager
+import com.kajo.myoutube.adblock.BraveAdBlock
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
@@ -67,9 +67,6 @@ class MainActivity : Activity() {
     }
     private val settingsPrefs by lazy { getSharedPreferences("myoutube_settings", MODE_PRIVATE) }
     private val homeUrl = "https://m.youtube.com/"
-    private val darkReaderSource by lazy(LazyThreadSafetyMode.NONE) {
-        assets.open("darkreader.min.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
-    }
     @Volatile private var videoIsPlaying = false
     @Volatile private var activityInBackground = false
     private val statusBarHandler = Handler(Looper.getMainLooper())
@@ -84,7 +81,6 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         // mYouTube runs with every built-in feature enabled; Settings is intentionally hidden.
         settingsPrefs.edit()
-            .putBoolean("adblock_enabled", true)
             .putBoolean("force_dark", true)
             .putBoolean("background_playback", true)
             .putBoolean("pip_enabled", true)
@@ -96,10 +92,10 @@ class MainActivity : Activity() {
         window.decorView.systemUiVisibility =
             window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
         setStatusBarDarkIcons(false)
-        // Parse the large optional host list off the UI thread so the first frame is not blocked.
+        // Initialize Brave's native adblock-rust engine away from the UI thread.
         Thread({
-            EmbeddedExtensionManager.initialize(assets)
-        }, "mYouTube-AdBlockInit").apply {
+            BraveAdBlock.initialize(assets)
+        }, "mYouTube-BraveAdBlockInit").apply {
             isDaemon = true
             start()
         }
@@ -223,11 +219,16 @@ class MainActivity : Activity() {
         }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
-                // Only filter network subresources. Never block a page navigation,
-                // which keeps YouTube navigation and sign-in flows unaffected.
-                // AdBlock is mandatory for every request, including top-level ad redirects.
-                return if (EmbeddedExtensionManager.shouldBlock(request.url.toString())) {
-                    EmbeddedExtensionManager.emptyResponse()
+                val pageUrl = view.url ?: homeUrl
+                return if (BraveAdBlock.shouldBlock(
+                    request.url.toString(),
+                    pageUrl,
+                    request.requestHeaders["Accept"]
+                )) {
+                    android.webkit.WebResourceResponse(
+                        "text/plain", "utf-8", 204, "No Content", emptyMap(),
+                        java.io.ByteArrayInputStream(ByteArray(0))
+                    )
                 } else null
             }
 
@@ -248,10 +249,7 @@ class MainActivity : Activity() {
             }
 
             override fun onPageFinished(view: WebView, url: String) {
-                applySystemFontToWebPage(url)
-                applyDarkReaderToPage(url)
-                applyAdBlockCosmetics(url)
-                EmbeddedExtensionManager.onPageFinished(this@MainActivity, view, url)
+                BraveAdBlock.applyCosmetics(view, url)
                 installPlaybackLifecycleHooks(url)
                 installBackgroundPlaybackCompatibility(url)
                 updatePipParamsFromVideo()
@@ -293,168 +291,6 @@ class MainActivity : Activity() {
         WebView.setWebContentsDebuggingEnabled(false)
         webView.setInitialScale(0)
         webView.settings.userAgentString = webView.settings.userAgentString
-    }
-
-    /**
-     * Applies the device UI font to YouTube text while preserving icon and SVG fonts.
-     * The injected stylesheet also styles elements added later by YouTube's dynamic UI.
-     */
-    private fun applySystemFontToWebPage(url: String) {
-        val host = Uri.parse(url).host.orEmpty().lowercase()
-        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
-
-        val script = """
-            (function() {
-              var styleId = 'myoutube-system-font';
-              // Set only the inherited page font. Forcing fonts on every YouTube
-              // control can change player-menu metrics and popup positioning.
-              var css = 'body {font-family: system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif !important;}';
-              var style = document.getElementById(styleId);
-              if (!style) {
-                style = document.createElement('style');
-                style.id = styleId;
-                (document.head || document.documentElement).appendChild(style);
-              }
-              style.textContent = css;
-            })();
-        """.trimIndent()
-        webView.evaluateJavascript(script, null)
-    }
-
-    /**
-     * Hides known YouTube ad placements in the page UI. This complements network
-     * filtering; it cannot guarantee removal of ads stitched into video streams.
-     */
-    /**
-     * Applies lightweight cosmetic filters to YouTube placements. Network rules are
-     * handled separately by AdBlockEngine; stream-delivered ads cannot be guaranteed.
-     */
-    private fun applyAdBlockCosmetics(url: String) {
-        val host = Uri.parse(url).host.orEmpty().lowercase()
-        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
-
-        val script = """
-            (function() {
-              var styleId = 'myoutube-adblock-style';
-              var css = [
-                '.video-ads', '.ytp-ad-module', '.ytp-ad-overlay-container',
-                '.ytp-ad-overlay-slot', '.ytp-ad-player-overlay', '.ytp-ad-image-overlay',
-                '.ytp-ad-text-overlay', '.ytp-ad-preview-container',
-                '.ytp-ad-message-container', '.ytp-ad-action-interstitial',
-                '.ytp-ad-player-overlay-instream-info', '#player-ads', '#masthead-ad',
-                'ytd-display-ad-renderer', 'ytd-promoted-sparkles-web-renderer',
-                'ytd-promoted-video-renderer', 'ytd-ad-slot-renderer',
-                'ytd-in-feed-ad-layout-renderer', 'ytd-companion-slot-renderer',
-                'ytd-action-companion-ad-renderer', 'ytd-banner-promo-renderer',
-                'ytd-mealbar-promo-renderer', 'ytd-statement-banner-renderer',
-                'ytm-promoted-sparkles-web-renderer', 'ytm-companion-slot',
-                'ytm-companion-ad-renderer', 'ytm-ad', 'ytm-promoted-video-renderer',
-                'ytm-promoted-sparkles-text-search-renderer'
-              ].join(',') + '{display:none!important;visibility:hidden!important;max-height:0!important;min-height:0!important}';
-               // Hide the video surface while YouTube explicitly reports an active ad.
-               css += '.html5-video-player.ad-showing .html5-video-container,' +
-                 '.html5-video-player.ad-interrupting .html5-video-container{' +
-                 'opacity:0!important;visibility:hidden!important}';
-
-              function installStyle() {
-                var root = document.head || document.documentElement;
-                if (!root) return;
-                var style = document.getElementById(styleId);
-                if (!style) {
-                  style = document.createElement('style');
-                  style.id = styleId;
-                  root.appendChild(style);
-                }
-                if (style.textContent !== css) style.textContent = css;
-              }
-
-              // Click only YouTube's explicit ad-skip control. Never skip arbitrary player buttons.
-              function trySkipAd() {
-                // Only act on controls that are explicitly part of YouTube's ad UI.
-                // This avoids clicking ordinary player, navigation, or page buttons.
-                var player = document.querySelector('.html5-video-player');
-                var adActive = !!(player && (
-                  player.classList.contains('ad-showing') ||
-                  player.classList.contains('ad-interrupting')
-                ));
-                var video = player && player.querySelector('video');
-                if (adActive && video) {
-                  if (!video.dataset.myoutubeAdMuteState) {
-                    video.dataset.myoutubeAdMuteState = video.muted ? 'muted' : 'unmuted';
-                    video.dataset.myoutubeAdVolume = String(video.volume);
-                  }
-                  // Mute unavoidable in-stream ads and attempt a guarded seek to their end.
-                  video.muted = true;
-                  video.volume = 0;
-                  try {
-                    if (Number.isFinite(video.duration) && video.duration > 0 &&
-                        video.currentTime < video.duration - 0.25) {
-                      video.currentTime = Math.max(0, video.duration - 0.1);
-                    }
-                  } catch (_) {}
-                } else if (video && video.dataset.myoutubeAdMuteState) {
-                  video.muted = video.dataset.myoutubeAdMuteState === 'muted';
-                  var previousVolume = Number(video.dataset.myoutubeAdVolume);
-                  if (Number.isFinite(previousVolume)) video.volume = previousVolume;
-                  delete video.dataset.myoutubeAdMuteState;
-                  delete video.dataset.myoutubeAdVolume;
-                }
-
-                var selectors = [
-                  '.ytp-ad-skip-button-slot button',
-                  '.ytp-ad-skip-button-slot [role="button"]',
-                  '.ytp-ad-skip-button-container button',
-                  'button.ytp-ad-skip-button',
-                  'button.ytp-skip-ad-button',
-                  'button.ytp-ad-skip-button-modern',
-                  '.ytp-ad-player-overlay button[aria-label*="skip" i]',
-                  '.ytp-ad-player-overlay [role="button"][aria-label*="skip" i]',
-                  'button[aria-label*="Skip ad" i]',
-                  'button[title*="Skip ad" i]'
-                ];
-                var buttons = document.querySelectorAll(selectors.join(','));
-                for (var i = 0; i < buttons.length; i++) {
-                  var button = buttons[i];
-                  var rect = button.getBoundingClientRect();
-                  var style = window.getComputedStyle(button);
-                  var label = ((button.getAttribute('aria-label') || '') + ' ' +
-                    (button.getAttribute('title') || '') + ' ' +
-                    (button.innerText || '')).toLowerCase();
-                  var inAdControl = !!button.closest(
-                    '.ytp-ad-skip-button-slot,.ytp-ad-skip-button-container,.ytp-ad-player-overlay'
-                  );
-                  var isSkipAd = inAdControl ||
-                    (adActive && (label.indexOf('skip ad') >= 0 || label.indexOf('skip ads') >= 0));
-                  if (isSkipAd && rect.width > 0 && rect.height > 0 &&
-                      style.display !== 'none' && style.visibility !== 'hidden' &&
-                      style.pointerEvents !== 'none' && !button.disabled) {
-                    button.click();
-                    return true;
-                  }
-                }
-                return false;
-              }
-
-              installStyle();
-              trySkipAd();
-              if (!window.__myoutubeAdSkipTimer) {
-                window.__myoutubeAdSkipTimer = window.setInterval(trySkipAd, 300);
-              }
-              if (!window.__myoutubeAdBlockObserver && document.documentElement) {
-                window.__myoutubeAdBlockObserver = new MutationObserver(function() {
-                  if (!document.getElementById(styleId)) installStyle();
-                  trySkipAd();
-                });
-                window.__myoutubeAdBlockObserver.observe(document.documentElement, {
-                  childList: true,
-                  subtree: true
-                });
-              }
-              window.addEventListener('yt-navigate-finish', installStyle, true);
-              window.addEventListener('yt-page-data-updated', installStyle, true);
-            })();
-        """.trimIndent()
-        webView.evaluateJavascript(script, null)
     }
 
     private fun installPlaybackLifecycleHooks(url: String) {
@@ -777,91 +613,12 @@ class MainActivity : Activity() {
         webView.settings.mediaPlaybackRequiresUserGesture =
             !settingsPrefs.getBoolean("background_playback", true)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
-            // Dark Reader is the only page dark-mode engine; prevent WebView double-inversion.
-            WebSettingsCompat.setForceDark(webView.settings, WebSettingsCompat.FORCE_DARK_OFF)
-        }
-    }
-
-    /**
-     * Runs the official Dark Reader API inside YouTube's WebView document.
-     * The engine is bundled locally by CI, so page styling does not depend on a CDN.
-     */
-    private fun applyDarkReaderToPage(url: String) {
-        if (!settingsPrefs.getBoolean("force_dark", true)) return
-        val pageUri = Uri.parse(url)
-        val host = pageUri.host.orEmpty().lowercase()
-        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
-
-        // Leave YouTube's video player styling native. Dark Reader can interfere with
-        // player popup geometry and WebGL-based Ambient Mode rendering.
-        if (pageUri.path == "/watch") {
-            val playerThemeScript = """
-                (function(){
-                  try {
-                    if (window.DarkReader && typeof window.DarkReader.disable === 'function') {
-                      window.DarkReader.disable();
-                    }
-                    window.__myoutubeDarkReaderEnabled = false;
-                    var id = 'myoutube-player-native-dark';
-                    var css = 'html,body,ytd-app,ytd-watch-flexy,ytm-app{background:#000!important;color-scheme:dark!important;}';
-                    var style = document.getElementById(id);
-                    if (!style) {
-                      style = document.createElement('style');
-                      style.id = id;
-                      (document.head || document.documentElement).appendChild(style);
-                    }
-                    style.textContent = css;
-                  } catch (e) { console.warn('mYouTube player theme fallback', e); }
-                })();
-            """.trimIndent()
-            webView.evaluateJavascript(playerThemeScript, null)
-            return
-        }
-
-        try {
-            val script = """
-                (function() {
-                  if (window.__myoutubeDarkReaderEnabled) return;
-                  try {
-                    ${darkReaderSource}
-                    if (!window.DarkReader || typeof window.DarkReader.enable !== 'function') return;
-                    window.DarkReader.enable({
-                      mode: 1,
-                      brightness: 100,
-                      contrast: 90,
-                      sepia: 0,
-                      darkSchemeBackgroundColor: '#000000',
-                      darkSchemeTextColor: '#ffffff',
-                      darkSchemeBorderColor: '#222222',
-                      darkSchemeScrollbarColor: '#333333',
-                      darkSchemeSelectionColor: '#264f78'
-                    });
-                    document.documentElement.style.colorScheme = 'dark';
-                    var blackStyleId = 'myoutube-amoled-black';
-                    var blackCss = 'html,body,ytm-app,ytm-browse,ytm-mobile-topbar-renderer,ytm-single-column-watch-next-results-renderer,#page-manager,#content,ytd-app,ytd-page-manager,ytd-browse,ytd-watch-flexy,ytd-two-column-browse-results-renderer{background-color:#000!important;}ytm-app,ytd-app{--yt-spec-base-background:#000!important;--yt-spec-raised-background:#000!important;--yt-spec-menu-background:#080808!important;--yt-spec-general-background-a:#000!important;--yt-spec-general-background-b:#000!important;--yt-spec-general-background-c:#000!important;}';
-                    function installBlackSurface() {
-                      var style = document.getElementById(blackStyleId);
-                      if (!style) {
-                        style = document.createElement('style');
-                        style.id = blackStyleId;
-                        (document.head || document.documentElement).appendChild(style);
-                      }
-                      if (style.textContent !== blackCss) style.textContent = blackCss;
-                    }
-                    installBlackSurface();
-                    if (!window.__myoutubeAmoledObserver && document.documentElement) {
-                      window.__myoutubeAmoledObserver = new MutationObserver(installBlackSurface);
-                      window.__myoutubeAmoledObserver.observe(document.documentElement, {childList:true,subtree:true});
-                    }
-                    window.__myoutubeDarkReaderEnabled = true;
-                  } catch (error) {
-                    console.warn('mYouTube: Dark Reader could not be enabled', error);
-                  }
-                })();
-            """.trimIndent()
-            webView.evaluateJavascript(script, null)
-        } catch (error: Exception) {
-            android.util.Log.w("mYouTube", "Unable to load bundled Dark Reader", error)
+            val mode = if (settingsPrefs.getBoolean("force_dark", true)) {
+                WebSettingsCompat.FORCE_DARK_ON
+            } else {
+                WebSettingsCompat.FORCE_DARK_OFF
+            }
+            WebSettingsCompat.setForceDark(webView.settings, mode)
         }
     }
 
