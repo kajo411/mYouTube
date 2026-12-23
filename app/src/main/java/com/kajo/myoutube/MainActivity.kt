@@ -45,7 +45,6 @@ import androidx.webkit.Profile
 import com.kajo.myoutube.browser.DomainGuard
 import com.kajo.myoutube.extensions.EmbeddedExtensionManager
 
-@Profile.ExperimentalPreconnect
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var offlinePanel: LinearLayout
@@ -308,6 +307,7 @@ class MainActivity : Activity() {
      * This only warms DNS/TLS connections; YouTube still controls media buffering
      * and adaptive quality. Older WebView providers safely fall back without it.
      */
+    @androidx.annotation.OptIn(markerClass = [Profile.ExperimentalPreconnect::class])
     private fun warmUpYouTubeConnections() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) ||
             !WebViewFeature.isFeatureSupported(WebViewFeature.PRECONNECT)
