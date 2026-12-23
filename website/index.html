@@ -29,6 +29,12 @@ h1{font-size:clamp(34px,8vw,54px);letter-spacing:-.065em;line-height:1.02;margin
 .build-top{display:flex;justify-content:space-between;align-items:center;gap:12px}.build-title{font-size:15px;font-weight:800}.build-version{font-size:12px;color:#ff8790;margin-top:3px}
 .build-stage{font-size:12px;color:#aaa;margin:14px 0 9px}.track{height:8px;border-radius:99px;background:#292929;overflow:hidden}.fill{height:100%;width:0;background:linear-gradient(90deg,#ff2638,#ff7883);border-radius:99px}
 .meta{display:flex;justify-content:space-between;gap:10px;margin-top:8px;color:#999;font-size:11px}.foot{font-size:11px;color:#777;margin-top:11px}
+.mytmusic-card{border:1px solid #293b36;background:linear-gradient(145deg,#101b18,#101010);border-radius:15px;padding:17px}
+.mytmusic-card .build-version{color:#8ed7b4}
+.mytmusic-card .fill{background:linear-gradient(90deg,#46c58d,#9be7bd)}
+.mytmusic-link{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:13px;padding-top:12px;border-top:1px solid #29332f;text-decoration:none;font-size:12px;color:#a8dfc4}
+.mytmusic-link span:last-child{white-space:nowrap}
+
 footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;color:#777;font-size:11px}
 @media(max-width:520px){main{padding-top:30px}.download{align-items:stretch;flex-direction:column}.btn{width:100%}.activity{align-items:flex-start}}
 </style>
@@ -44,6 +50,17 @@ footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-
 <section class="section"><div class="label" data-i="live">Live activity</div>
 <div class="build-card" id="build"><div class="build-top"><div><div class="build-title">Checking APK build…</div><div class="build-version">mYouTube</div></div><span class="status">Loading</span></div><div class="build-stage">Fetching live build status</div><div class="track"><div class="fill"></div></div><div class="meta"><span>0%</span><span>Refreshes automatically</span></div></div>
 <div class="panel" id="activity"><div class="activity"><div><strong>Connecting to GitHub Actions…</strong><small>Loading latest workflow runs</small></div><span class="status">Loading</span></div></div></section>
+<section class="section" id="mytmusic-section">
+<div class="label" data-i="mytTitle">mytMusic build progress</div>
+<div class="mytmusic-card" id="mytmusic-build">
+<div class="build-top"><div><div class="build-title">Loading mytMusic build…</div><div class="build-version">Native Android · Android 15+</div></div><span class="status">Loading</span></div>
+<div class="build-stage">Fetching latest GitHub Actions run</div>
+<div class="track"><div class="fill"></div></div>
+<div class="meta"><span>0%</span><span>Auto refresh · 15s</span></div>
+<div class="foot">Separate project · kajo411/mytMusic</div>
+<a class="mytmusic-link" href="https://github.com/kajo411/mytMusic/actions" target="_blank" rel="noopener"><span data-i="mytOpen">Open mytMusic build activity ↗</span><span>GitHub</span></a>
+</div>
+</section>
 <footer><span id="updated">Live status refreshes automatically</span><a class="small-link" href="https://github.com/kajo411/mYouTube/actions" data-i="all">All build activity ↗</a><a class="small-link" href="https://github.com/kajo411/mYouTube/blob/main/CHANGELOG.md" data-i="changelog">Full changelog ↗</a></footer>
 <div style="margin-top:22px;text-align:center;color:#777;font-size:12px;letter-spacing:.04em">♥️nandya</div>
 </main>
@@ -51,13 +68,13 @@ footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-
 (()=>{
 const API='https://api.github.com/repos/kajo411/mYouTube';
 const words={
-en:{headline:'YouTube based on web.',subtitle:'With smart adblocking and less than 10MB size.',installTitle:'Before You Install This App',installNote:'You may encounter a warning or be unable to install the app because it is not distributed through the official Google Play Store. If prompted, select “Install without scanning” to continue. You may also need to temporarily disable Google Play Protect.',installPleaseNote:'Please note: You may need to sign in to your account again after installing the update. We understand this may be inconvenient, and we sincerely apologize for that.',live:'Live activity',all:'All build activity ↗',changelog:'Full changelog ↗',download:'Download APK ↓',preparing:'Preparing APK…',version:'Version',direct:'Direct APK download',loading:'Finding the latest release…',noRelease:'No published APK release found.',unavailable:'Live activity temporarily unavailable.',changes:'Changes',fixes:'Fixes',newVersion:'Latest version changes.',revision:'Latest revision fixes.',building:'Building APK',latest:'Latest APK build',none:'No APK build found',waiting:'Waiting for build steps…',success:'Success',failure:'Failed',cancelled:'Cancelled',in_progress:'In progress',queued:'Queued',unknown:'Unknown',refreshed:'Updated',step:'Current step',completed:'Completed'},
-id:{headline:'YouTube berbasis web.',subtitle:'Dengan pemblokir iklan pintar dan ukuran kurang dari 10MB.',installTitle:'Sebelum Memasang Aplikasi Ini',installNote:'Kamu mungkin melihat peringatan atau tidak bisa memasang aplikasi karena aplikasi ini tidak didistribusikan melalui Google Play Store resmi. Jika diminta, pilih “Install without scanning” untuk melanjutkan. Kamu mungkin juga perlu menonaktifkan Google Play Protect sementara.',installPleaseNote:'Perlu diketahui: Kamu mungkin harus login kembali setelah memasang pembaruan. Kami memahami ini bisa merepotkan, dan kami sungguh meminta maaf atas ketidaknyamanan tersebut.',live:'Aktivitas terbaru',all:'Semua aktivitas build ↗',changelog:'Catatan perubahan ↗',download:'Unduh APK ↓',preparing:'Menyiapkan APK…',version:'Versi',direct:'Unduh APK langsung',loading:'Mencari rilis terbaru…',noRelease:'Belum ada rilis APK yang dipublikasikan.',unavailable:'Aktivitas sementara tidak tersedia.',changes:'Perubahan',fixes:'Perbaikan',newVersion:'Perubahan pada versi terbaru.',revision:'Perbaikan pada revisi terbaru.',building:'Sedang membangun APK',latest:'Build APK terakhir',none:'Tidak ada build APK',waiting:'Menunggu langkah build…',success:'Berhasil',failure:'Gagal',cancelled:'Dibatalkan',in_progress:'Sedang berjalan',queued:'Dalam antrean',unknown:'Tidak diketahui',refreshed:'Diperbarui',step:'Langkah saat ini',completed:'Selesai'}
+en:{headline:'YouTube based on web.',subtitle:'With smart adblocking and less than 10MB size.',installTitle:'Before You Install This App',installNote:'You may encounter a warning or be unable to install the app because it is not distributed through the official Google Play Store. If prompted, select “Install without scanning” to continue. You may also need to temporarily disable Google Play Protect.',installPleaseNote:'Please note: You may need to sign in to your account again after installing the update. We understand this may be inconvenient, and we sincerely apologize for that.',live:'Live activity',all:'All build activity ↗',changelog:'Full changelog ↗',download:'Download APK ↓',preparing:'Preparing APK…',version:'Version',direct:'Direct APK download',loading:'Finding the latest release…',noRelease:'No published APK release found.',unavailable:'Live activity temporarily unavailable.',changes:'Changes',fixes:'Fixes',newVersion:'Latest version changes.',revision:'Latest revision fixes.',building:'Building APK',latest:'Latest APK build',none:'No APK build found',waiting:'Waiting for build steps…',success:'Success',failure:'Failed',cancelled:'Cancelled',in_progress:'In progress',queued:'Queued',unknown:'Unknown',refreshed:'Updated',step:'Current step',completed:'Completed',mytTitle:'mytMusic build progress',mytOpen:'Open mytMusic build activity ↗',mytLastGood:'Last successful build',mytWaiting:'Waiting for build steps…'},
+id:{headline:'YouTube berbasis web.',subtitle:'Dengan pemblokir iklan pintar dan ukuran kurang dari 10MB.',installTitle:'Sebelum Memasang Aplikasi Ini',installNote:'Kamu mungkin melihat peringatan atau tidak bisa memasang aplikasi karena aplikasi ini tidak didistribusikan melalui Google Play Store resmi. Jika diminta, pilih “Install without scanning” untuk melanjutkan. Kamu mungkin juga perlu menonaktifkan Google Play Protect sementara.',installPleaseNote:'Perlu diketahui: Kamu mungkin harus login kembali setelah memasang pembaruan. Kami memahami ini bisa merepotkan, dan kami sungguh meminta maaf atas ketidaknyamanan tersebut.',live:'Aktivitas terbaru',all:'Semua aktivitas build ↗',changelog:'Catatan perubahan ↗',download:'Unduh APK ↓',preparing:'Menyiapkan APK…',version:'Versi',direct:'Unduh APK langsung',loading:'Mencari rilis terbaru…',noRelease:'Belum ada rilis APK yang dipublikasikan.',unavailable:'Aktivitas sementara tidak tersedia.',changes:'Perubahan',fixes:'Perbaikan',newVersion:'Perubahan pada versi terbaru.',revision:'Perbaikan pada revisi terbaru.',building:'Sedang membangun APK',latest:'Build APK terakhir',none:'Tidak ada build APK',waiting:'Menunggu langkah build…',success:'Berhasil',failure:'Gagal',cancelled:'Dibatalkan',in_progress:'Sedang berjalan',queued:'Dalam antrean',unknown:'Tidak diketahui',refreshed:'Diperbarui',step:'Langkah saat ini',completed:'Selesai',mytTitle:'Progres build mytMusic',mytOpen:'Lihat aktivitas build mytMusic ↗',mytLastGood:'Build terakhir berhasil',mytWaiting:'Menunggu langkah build…'}
 };
 let lang='en',lastBuild=null,lastPercent=0,lastStage='';
 const $=id=>document.getElementById(id),t=k=>words[lang][k]||words.en[k]||k;
 try{lang=localStorage.getItem('myoutube-lang')==='id'?'id':'en'}catch(e){}
-function setLanguage(){document.documentElement.lang=lang;document.querySelectorAll('[data-i]').forEach(el=>el.textContent=t(el.dataset.i));$('lang').textContent=lang==='en'?'ID':'EN';refresh();}
+function setLanguage(){document.documentElement.lang=lang;document.querySelectorAll('[data-i]').forEach(el=>el.textContent=t(el.dataset.i));$('lang').textContent=lang==='en'?'ID':'EN';refresh();refreshMytMusic();}
 $('lang').addEventListener('click',()=>{lang=lang==='en'?'id':'en';try{localStorage.setItem('myoutube-lang',lang)}catch(e){}setLanguage()});
 const time=s=>s?new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 function renderBuild(){
@@ -104,7 +121,41 @@ const asset=release.assets.find(a=>a.name==='mYouTube.apk');$('download').href=a
 $('updated').textContent=t('refreshed')+' '+new Date().toLocaleTimeString();
 }catch(e){$('updated').textContent=t('unavailable')}
 }
-setLanguage();setInterval(refresh,30000);
+async function refreshMytMusic(){
+const box=$('mytmusic-build');if(!box)return;
+const api='https://api.github.com/repos/kajo411/mytMusic';
+try{
+const response=await fetch(api+'/actions/runs?per_page=20',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
+if(!response.ok)throw new Error('GitHub API unavailable');
+const runs=(await response.json()).workflow_runs||[];
+const android=runs.filter(r=>r.name==='Android Build'&&r.head_branch==='main'&&r.event==='push').sort((a,b)=>b.run_number-a.run_number);
+const latest=android[0];if(!latest)throw new Error('No build run found');
+const jobsResponse=await fetch(api+'/actions/runs/'+latest.id+'/jobs?per_page=100',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
+const jobs=jobsResponse.ok?(await jobsResponse.json()).jobs||[]:[];
+const steps=jobs.flatMap(j=>j.steps||[]).filter(s=>s.name!=='Set up job'&&!s.name.startsWith('Post ')&&s.name!=='Complete job');
+const completed=steps.filter(s=>s.status==='completed').length;
+const current=steps.find(s=>s.status==='in_progress');
+const percent=steps.length?Math.min(100,Math.round(completed/steps.length*100)):0;
+const state=latest.status==='completed'?(latest.conclusion||'unknown'):latest.status;
+const stage=current?current.name:(latest.status==='completed'?(latest.conclusion==='success'?'Build completed':'Stopped at '+(steps.find(s=>s.conclusion==='failure')?.name||'a failed step')):t('mytWaiting'));
+const good=android.find(r=>r.conclusion==='success');
+box.replaceChildren();
+const top=document.createElement('div');top.className='build-top';
+const info=document.createElement('div'),name=document.createElement('div'),version=document.createElement('div'),badge=document.createElement('span');
+name.className='build-title';name.textContent='mytMusic · Build #'+latest.run_number;
+version.className='build-version';version.textContent='Native Android · Android 15+ · '+latest.head_sha.slice(0,7);
+badge.className='status '+state;badge.textContent=t(state);
+info.append(name,version);top.append(info,badge);
+const stageEl=document.createElement('div');stageEl.className='build-stage';stageEl.textContent=(latest.status==='completed'?'Build result: ':'Current step: ')+stage;
+const track=document.createElement('div');track.className='track';const fill=document.createElement('div');fill.className='fill';fill.style.width=percent+'%';track.append(fill);
+const meta=document.createElement('div');meta.className='meta';const pct=document.createElement('strong');pct.textContent=percent+'%';const stamp=document.createElement('span');stamp.textContent='Updated '+time(latest.updated_at||latest.created_at);meta.append(pct,stamp);
+const foot=document.createElement('div');foot.className='foot';foot.textContent=(good?t('mytLastGood')+' · #'+good.run_number+' · '+time(good.updated_at||good.created_at):'No successful build recorded yet')+' · Run #'+latest.run_number;
+const link=document.createElement('a');link.className='mytmusic-link';link.href=latest.html_url;link.target='_blank';link.rel='noopener';const linkText=document.createElement('span');linkText.textContent=t('mytOpen');const linkHint=document.createElement('span');linkHint.textContent='GitHub Actions ↗';link.append(linkText,linkHint);
+box.append(top,stageEl,track,meta,foot,link);
+}catch(error){const msg=document.createElement('div');msg.className='build-stage';msg.textContent='mytMusic build status temporarily unavailable.';box.append(msg)}
+}
+
+setLanguage();setInterval(refresh,30000);setInterval(refreshMytMusic,15000);
 })();
 </script>
 </body></html>
