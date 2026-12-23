@@ -307,7 +307,7 @@ class MainActivity : Activity() {
      * This only warms DNS/TLS connections; YouTube still controls media buffering
      * and adaptive quality. Older WebView providers safely fall back without it.
      */
-    @OptIn(Profile.ExperimentalPreconnect::class)
+    @Profile.ExperimentalPreconnect
     private fun warmUpYouTubeConnections() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) ||
             !WebViewFeature.isFeatureSupported(WebViewFeature.PRECONNECT)
