@@ -102,8 +102,20 @@ jobs:
         if: ${{ steps.signing.outputs.signing_ready == 'true' }}
         run: gradle --no-daemon --stacktrace assembleRelease
       - name: Build debug APK
+        id: build_debug
         if: ${{ steps.signing.outputs.signing_ready != 'true' }}
-        run: gradle --no-daemon --stacktrace assembleDebug
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace --console=plain assembleDebug 2>&1 | tee "$RUNNER_TEMP/assembleDebug.log"
+      - name: Upload build failure log
+        if: failure() && steps.build_debug.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: myoutube-build-diagnostics-${{ github.run_number }}
+          path: ${{ runner.temp }}/assembleDebug.log
+          if-no-files-found: error
+          retention-days: 1
       - name: Set fixed APK filename
         id: name_apk
         shell: bash
