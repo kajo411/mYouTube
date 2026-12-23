@@ -219,3 +219,13 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Version:** 2.01 rev 9.
 - **CI / APK:** Pending.
 - **Device test:** Pending user verification; buffering improvements are not claimed until tested.
+
+
+## 2026-12-23 — YouTube connection warm-up
+
+### Next Android build
+- **Reason:** Reduce avoidable DNS and TLS setup delay for YouTube page and playback API connections.
+- **Changes:** Add guarded WebView preconnect for `m.youtube.com` and `youtubei.googleapis.com` when the installed WebView provider supports it. Keep the default WebView profile, cookies, and cache unchanged.
+- **Scope:** This warms origin connections only. YouTube continues to control video segment buffering and adaptive quality; no buffering increase is claimed.
+- **CI / APK:** Pending.
+- **Device test:** Pending user verification.
