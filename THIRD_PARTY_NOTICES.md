@@ -1,14 +1,15 @@
 # Third-party source notices
 
-## LibreTube playback source
+## LibreTube playback integration
 
-- Project: LibreTube
 - Upstream: https://github.com/libre-tube/LibreTube
-- Pinned revision: fdaac35017df039df00f74571d5375d9e0d9c6e8
+- Pinned source revision: fdaac35017df039df00f74571d5375d9e0d9c6e8
 - License: GNU General Public License v3.0 (GPL-3.0)
+- Source: `third_party/LibreTube` Git submodule
 - License text: https://github.com/libre-tube/LibreTube/blob/fdaac35017df039df00f74571d5375d9e0d9c6e8/LICENSE
-- Source is tracked as a Git submodule at `third_party/LibreTube`.
 
-The LibreTube source is included as an upstream submodule reference for the playback integration work. It is not yet wired into the mYouTube application runtime. Do not describe native LibreTube playback as active until the stream resolver, Media3 player, service/session lifecycle, and mYouTube UI bridge are integrated and verified.
+The experimental native player uses NewPipe Extractor and AndroidX Media3, following the extraction and playback architecture used by LibreTube. The pinned upstream source remains available as a submodule reference.
 
-Any copied or modified LibreTube source must retain its copyright and license notices. Review the complete corresponding-source and notice obligations before distributing a combined derivative build.
+This is an initial integration slice: NewPipe Extractor resolves a muxed stream and Media3 plays it. LibreTube's complete SABR/UMP pipeline, advanced adaptive track selection, captions, and SponsorBlock playback integration are not yet connected.
+
+Retain upstream notices and comply with GPL-3.0 requirements for distributed combined or derivative work.

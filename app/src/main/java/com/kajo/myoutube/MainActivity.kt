@@ -467,7 +467,9 @@ class MainActivity : Activity() {
               window.__myoutubePlaybackHooks = true;
               document.addEventListener('play', function(e) {
                 if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
-                  window.MyoutubePlayback.onPlay();
+                  var title = document.querySelector('h1')?.textContent || document.title || 'YouTube';
+                  var artist = document.querySelector('#owner-name a, ytm-slim-owner-renderer a, .ytp-title-link')?.textContent || 'YouTube';
+                  window.MyoutubePlayback.onPlay(location.href, title, artist);
                 }
               }, true);
               document.addEventListener('pause', function(e) {
@@ -639,8 +641,10 @@ class MainActivity : Activity() {
                 )
             }
         }
-        @JavascriptInterface fun onPlay() {
+        @JavascriptInterface fun onPlay(videoUrl: String?, title: String?, artist: String?) {
             runOnUiThread {
+                if (videoUrl.isNullOrBlank() || !videoUrl.startsWith("https://")) return@runOnUiThread
+                startNativePlayback(videoUrl, title ?: "YouTube", artist ?: "YouTube")
                 if (!settingsPrefs.getBoolean("background_playback", true)) return@runOnUiThread
                 videoIsPlaying = true
                 startPlaybackKeepAlive()
@@ -670,6 +674,22 @@ class MainActivity : Activity() {
                 }
                 updatePipParamsFromVideo()
             }
+        }
+    }
+
+    private fun startNativePlayback(videoUrl: String, title: String, artist: String) {
+        webView.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.pause();})()", null)
+        val serviceIntent = Intent(this, LibreTubePlaybackService::class.java)
+            .setAction(LibreTubePlaybackService.ACTION_PLAY)
+            .putExtra(LibreTubePlaybackService.EXTRA_URL, videoUrl)
+            .putExtra(LibreTubePlaybackService.EXTRA_TITLE, title)
+            .putExtra(LibreTubePlaybackService.EXTRA_ARTIST, artist)
+        try {
+            ContextCompat.startForegroundService(this, serviceIntent)
+            startActivity(Intent(this, NativePlayerActivity::class.java))
+        } catch (error: Exception) {
+            android.util.Log.e("mYouTube", "Unable to start native playback", error)
+            Toast.makeText(this, "Native playback could not start", Toast.LENGTH_SHORT).show()
         }
     }
 

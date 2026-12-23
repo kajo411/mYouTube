@@ -16,6 +16,18 @@
             android:name="com.kajo.myoutube.MediaActionReceiver"
             android:exported="false" />
         <service
+            android:name="com.kajo.myoutube.LibreTubePlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+        <activity
+            android:name="com.kajo.myoutube.NativePlayerActivity"
+            android:exported="false"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout" />
+        <service
             android:name="com.kajo.myoutube.PlaybackKeepAliveService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />

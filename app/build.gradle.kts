@@ -85,6 +85,14 @@ kotlin {
 }
 
 dependencies {
+    // LibreTube-compatible stream extraction and native Media3 playback.
+    implementation("com.github.libre-tube:NewPipeExtractor:894ae97")
+    implementation("com.squareup.okhttp3:okhttp:5.3.2")
+    implementation("androidx.media3:media3-exoplayer:1.9.2")
+    implementation("androidx.media3:media3-exoplayer-dash:1.9.2")
+    implementation("androidx.media3:media3-exoplayer-hls:1.9.2")
+    implementation("androidx.media3:media3-session:1.9.2")
+    implementation("androidx.media3:media3-ui:1.9.2")
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.browser:browser:1.8.0")
     implementation("androidx.core:core-ktx:1.15.0")
