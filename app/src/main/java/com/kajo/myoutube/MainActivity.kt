@@ -416,7 +416,7 @@ class MainActivity : Activity() {
                   'button[aria-label*="Skip ad" i]',
                   'button[title*="Skip ad" i]'
                 ];
-                var buttons = document.querySelectorAll(selectors.join(','));
+                var buttons = player ? player.querySelectorAll(selectors.join(',')) : [];
                 for (var i = 0; i < buttons.length; i++) {
                   var button = buttons[i];
                   var rect = button.getBoundingClientRect();
@@ -442,12 +442,19 @@ class MainActivity : Activity() {
               installStyle();
               trySkipAd();
               if (!window.__myoutubeAdSkipTimer) {
-                window.__myoutubeAdSkipTimer = window.setInterval(trySkipAd, 300);
+                // A slightly slower, player-scoped scan avoids repeatedly walking
+                // YouTube's entire page while video playback is active.
+                window.__myoutubeAdSkipTimer = window.setInterval(trySkipAd, 600);
               }
               if (!window.__myoutubeAdBlockObserver && document.documentElement) {
+                var skipScanTimer = 0;
                 window.__myoutubeAdBlockObserver = new MutationObserver(function() {
                   if (!document.getElementById(styleId)) installStyle();
-                  trySkipAd();
+                  if (skipScanTimer) window.clearTimeout(skipScanTimer);
+                  skipScanTimer = window.setTimeout(function() {
+                    skipScanTimer = 0;
+                    trySkipAd();
+                  }, 150);
                 });
                 window.__myoutubeAdBlockObserver.observe(document.documentElement, {
                   childList: true,
