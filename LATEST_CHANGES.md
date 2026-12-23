@@ -127,3 +127,15 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Version:** 2.01 rev 1 (bug-fix revision).
 - **Device test:** Pending user testing; no second emulator run started.
 - **CI / APK:** Pending.
+
+
+## 2026-12-23 — Native embedded ad-filter engine migration
+
+### Planned build — mYouTube 2.01 rev 2
+- **Base:** 96d9774f3c1b146f9183e74756a0bb8e57ae60ec
+- **Reason:** The custom ABP subset parser and host lists did not reliably handle modern filter syntax or YouTube page cosmetics.
+- **Change:** Replace runtime use of the custom parser with AdblockAndroid 1.0, a native WebView filtering library based on Brave's ad-block engine. Enable AdGuard Base, EasyList, and EasyPrivacy subscriptions, including element-hiding and scriptlet processing.
+- **Integration:** Keep the existing embedded extension registry, SponsorBlock/DeArrow integration, WebView playback code, and ad-player fallback behavior.
+- **Filter updates:** Download subscriptions automatically on first launch and refresh them on a seven-day schedule.
+- **Device test:** Pending user testing. No emulator test performed for this revision.
+- **CI / APK:** Pending.
