@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     private lateinit var rootContainer: FrameLayout
     private var customVideoView: View? = null
     private var customVideoViewCallback: WebChromeClient.CustomViewCallback? = null
+    private var customVideoViewExiting = false
     private var previousSystemUiVisibility = 0
     private var previousRequestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private var mediaCommandReceiverRegistered = false
@@ -994,9 +995,16 @@ class MainActivity : Activity() {
         }
         customVideoView = view
         customVideoViewCallback = callback
+        customVideoViewExiting = false
         previousSystemUiVisibility = window.decorView.systemUiVisibility
         previousRequestedOrientation = requestedOrientation
         webView.visibility = View.GONE
+
+        // Keep the fullscreen surface on a hardware layer while it fades in.
+        // A short alpha-only transition avoids scaling the video texture during
+        // its first layout, which can cause visible judder on slower devices.
+        view.alpha = 0f
+        view.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         rootContainer.addView(
             view,
             FrameLayout.LayoutParams(
@@ -1006,21 +1014,43 @@ class MainActivity : Activity() {
         )
         hideSystemBarsForVideo()
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        view.animate()
+            .alpha(1f)
+            .setDuration(220L)
+            .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
+            .withEndAction { view.setLayerType(View.LAYER_TYPE_NONE, null) }
+            .start()
     }
 
     private fun exitCustomVideoView() {
         val view = customVideoView ?: return
-        rootContainer.removeView(view)
-        customVideoView = null
-        webView.visibility = View.VISIBLE
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.insetsController?.show(WindowInsets.Type.systemBars())
-        }
-        window.decorView.systemUiVisibility = previousSystemUiVisibility
-        requestedOrientation = previousRequestedOrientation
-        customVideoViewCallback?.onCustomViewHidden()
-        customVideoViewCallback = null
-        updateStatusBarIconContrast()
+        if (customVideoViewExiting) return
+        customVideoViewExiting = true
+
+        // Fade the video surface out before detaching it so the return to the
+        // inline player does not look like an abrupt frame replacement.
+        view.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        view.animate()
+            .alpha(0f)
+            .setDuration(150L)
+            .setInterpolator(android.view.animation.PathInterpolator(0.4f, 0f, 1f, 1f))
+            .withEndAction {
+                rootContainer.removeView(view)
+                view.alpha = 1f
+                view.setLayerType(View.LAYER_TYPE_NONE, null)
+                customVideoView = null
+                customVideoViewExiting = false
+                webView.visibility = View.VISIBLE
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    window.insetsController?.show(WindowInsets.Type.systemBars())
+                }
+                window.decorView.systemUiVisibility = previousSystemUiVisibility
+                requestedOrientation = previousRequestedOrientation
+                customVideoViewCallback?.onCustomViewHidden()
+                customVideoViewCallback = null
+                updateStatusBarIconContrast()
+            }
+            .start()
     }
 
     override fun onBackPressed() {
