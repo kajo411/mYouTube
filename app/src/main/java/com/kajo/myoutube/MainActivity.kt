@@ -218,7 +218,7 @@ class MainActivity : Activity() {
         }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
-                return EmbeddedExtensionManager.shouldIntercept(view, request)
+                return EmbeddedExtensionManager.shouldIntercept(request)
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
