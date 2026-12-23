@@ -260,6 +260,7 @@ class MainActivity : Activity() {
                 EmbeddedExtensionManager.onPageFinished(this@MainActivity, view, url)
                 installPlaybackLifecycleHooks(url)
                 installBackgroundPlaybackCompatibility(url)
+                installSyncedLyrics(url)
                 updatePipParamsFromVideo()
                 updateStatusBarIconContrast()
                 // Keep the root's AMOLED-black surface visible until the page has
@@ -300,6 +301,60 @@ class MainActivity : Activity() {
         webView.setInitialScale(0)
         webView.settings.userAgentString = webView.settings.userAgentString
         warmUpYouTubeConnections()
+    }
+
+    /**
+     * Optional synchronized lyrics overlay backed by LRCLIB timed lyrics.
+     * YouTube Music remains responsible for all audio playback and queue handling.
+     */
+    private fun installSyncedLyrics(url: String) {
+        val host = Uri.parse(url).host.orEmpty().lowercase()
+        if (host != "music.youtube.com" && !host.endsWith(".music.youtube.com")) return
+        val script = """
+            (function() {
+              if (window.__mytMusicLyricsInstalled) return;
+              window.__mytMusicLyricsInstalled = true;
+              var style=document.createElement('style');
+              style.textContent='#mytm-lyrics-toggle{position:fixed;z-index:2147483646;right:16px;bottom:24px;border:1px solid #ffffff30;border-radius:24px;padding:11px 16px;background:#202020dd;color:#fff;font:600 13px system-ui;backdrop-filter:blur(18px)}#mytm-lyrics-panel{position:fixed;z-index:2147483647;left:12px;right:12px;bottom:76px;max-height:62vh;display:none;flex-direction:column;overflow:hidden;border:1px solid #ffffff22;border-radius:22px;background:#090909ed;color:#fff;box-shadow:0 12px 40px #0009;backdrop-filter:blur(24px);font-family:system-ui}#mytm-lyrics-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #ffffff18;font-size:13px}#mytm-lyrics-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#mytm-lyrics-actions button{border:1px solid #ffffff25;border-radius:14px;background:#ffffff12;color:#fff;padding:6px 9px}#mytm-lyrics-list{overflow:auto;padding:24px 20px;scroll-behavior:smooth;text-align:center}#mytm-lyrics-list .line{padding:8px 4px;color:#888;font-size:18px;font-weight:600;line-height:1.45;transition:color .18s,font-size .18s}#mytm-lyrics-list .active{color:#fff;font-size:23px;text-shadow:0 0 18px #ffffff55}#mytm-lyrics-status{padding:18px;text-align:center;color:#aaa;font-size:13px}';
+              (document.head||document.documentElement).appendChild(style);
+              var toggle=document.createElement('button');toggle.id='mytm-lyrics-toggle';toggle.textContent='♫ Lyrics';
+              var panel=document.createElement('section');panel.id='mytm-lyrics-panel';
+              panel.innerHTML='<div id="mytm-lyrics-head"><b>Synced Lyrics</b><div id="mytm-lyrics-actions"><button id="mytm-offset-minus">−0.5s</button><button id="mytm-offset-plus">+0.5s</button><button id="mytm-font-minus">A−</button><button id="mytm-font-plus">A+</button><button id="mytm-lyrics-close">×</button></div></div><div id="mytm-lyrics-status">Find lyrics for the current song…</div><div id="mytm-lyrics-list"></div>';
+              document.documentElement.appendChild(toggle);document.documentElement.appendChild(panel);
+              var status=panel.querySelector('#mytm-lyrics-status'),list=panel.querySelector('#mytm-lyrics-list');
+              var lines=[],active=-1,offset=Number(localStorage.getItem('mytmLyricsOffset')||0),fontSize=Number(localStorage.getItem('mytmLyricsFontSize')||18),lastKey='';
+              function media(){return Array.from(document.querySelectorAll('video,audio')).find(function(v){return !v.paused&&isFinite(v.currentTime)})||document.querySelector('video,audio');}
+              function metadata(){
+                var title=document.querySelector('ytmusic-player-bar .title, .title.ytmusic-player-bar')?.textContent?.trim()||document.title.replace(/\\s*[-|].*$/,'').trim();
+                var artist=document.querySelector('ytmusic-player-bar .byline, .byline.ytmusic-player-bar')?.textContent?.trim()||'';
+                return {title:title,artist:artist};
+              }
+              function parseLrc(raw){return raw.split(/\\r?\\n/).map(function(line){var m=line.match(/^\\[(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?\\](.*)$/);if(!m)return null;var f=m[3]?Number('0.'+m[3]):0;return {time:Number(m[1])*60+Number(m[2])+f,text:m[4].trim()};}).filter(function(x){return x&&x.text;}).sort(function(a,b){return a.time-b.time;});}
+              async function loadLyrics(force){
+                var meta=metadata(),key=meta.title+'|'+meta.artist;if(!meta.title||(!force&&key===lastKey))return;
+                lastKey=key;lines=[];active=-1;list.innerHTML='';status.textContent='Looking for synchronized lyrics…';
+                try{
+                  var params=new URLSearchParams({track_name:meta.title});if(meta.artist)params.set('artist_name',meta.artist.split(/[·,]/)[0].trim());
+                  var m=media();if(m&&m.duration)params.set('duration',String(Math.round(m.duration)));
+                  var response=await fetch('https://lrclib.net/api/get?'+params.toString(),{headers:{'Accept':'application/json'}});
+                  if(!response.ok)throw new Error('No exact match');var data=await response.json();if(!data.syncedLyrics)throw new Error('Timed lyrics unavailable');
+                  lines=parseLrc(data.syncedLyrics);if(!lines.length)throw new Error('No timed lines');status.textContent='';
+                  list.innerHTML=lines.map(function(x,i){return '<div class="line" data-index="'+i+'"></div>';}).join('');
+                  Array.from(list.children).forEach(function(el,i){el.textContent=lines[i].text;el.style.fontSize=fontSize+'px';});
+                }catch(e){status.textContent='Synchronized lyrics are unavailable for this track.';}
+              }
+              function sync(){if(panel.style.display==='none'||!lines.length)return;var m=media();if(!m||!isFinite(m.currentTime))return;var t=m.currentTime-offset,next=-1;for(var i=0;i<lines.length;i++){if(lines[i].time<=t)next=i;else break;}if(next!==active&&next>=0){active=next;Array.from(list.children).forEach(function(el,i){el.classList.toggle('active',i===active);});var el=list.children[active];if(el)el.scrollIntoView({behavior:'smooth',block:'center'});}}
+              toggle.onclick=function(){panel.style.display=panel.style.display==='flex'?'none':'flex';if(panel.style.display==='flex')loadLyrics(false);};
+              panel.querySelector('#mytm-lyrics-close').onclick=function(){panel.style.display='none';};
+              panel.querySelector('#mytm-offset-minus').onclick=function(){offset-=0.5;localStorage.setItem('mytmLyricsOffset',String(offset));};
+              panel.querySelector('#mytm-offset-plus').onclick=function(){offset+=0.5;localStorage.setItem('mytmLyricsOffset',String(offset));};
+              panel.querySelector('#mytm-font-minus').onclick=function(){fontSize=Math.max(12,fontSize-2);Array.from(list.children).forEach(function(x){x.style.fontSize=fontSize+'px';});localStorage.setItem('mytmLyricsFontSize',String(fontSize));};
+              panel.querySelector('#mytm-font-plus').onclick=function(){fontSize=Math.min(32,fontSize+2);Array.from(list.children).forEach(function(x){x.style.fontSize=fontSize+'px';});localStorage.setItem('mytmLyricsFontSize',String(fontSize));};
+              setInterval(function(){sync();if(panel.style.display==='flex')loadLyrics(false);},250);
+              document.addEventListener('yt-navigate-finish',function(){lastKey='';if(panel.style.display==='flex')loadLyrics(true);});
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script, null)
     }
 
     /**
