@@ -77,6 +77,7 @@ class LibreTubePlaybackService : MediaSessionService() {
             try {
                 Log.i(TAG, "Resolving YouTube stream")
                 val info = StreamInfo.getInfo(url)
+                Log.i(TAG, "Extractor returned ${info.videoStreams.size} muxed video streams")
                 val muxed = info.videoStreams.maxByOrNull { it.height }
                 val mediaUrl = muxed?.content ?: info.hlsUrl ?: info.dashMpdUrl
                     ?: throw IOException("No playable muxed, HLS, or DASH stream was returned")
