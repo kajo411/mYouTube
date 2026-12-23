@@ -22,7 +22,7 @@ val releaseKeyPassword = System.getenv("SIGNING_KEY_PASSWORD")
     ?: localSigning.getProperty("keyPassword")
 
 android {
-    namespace = "app.myoutube"
+    namespace = "app.mytmusic"
     compileSdk = 37
 
     buildFeatures {
@@ -30,7 +30,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.myoutube"
+        applicationId = "app.mytmusic"
         minSdk = 35
         targetSdk = 34
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 202
