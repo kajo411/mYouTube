@@ -163,3 +163,13 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Compatibility:** Use JDK 21 and preserve JNI entry points during APK shrinking.
 - **Build:** Experimental CI workflow added; APK build and size report pending.
 - **Device test:** Pending user testing.
+
+
+## 2026-12-23 — Brave-native adblock-only experiment
+
+- **Branch:** `experimental/brave-base`.
+- **Changes:** Remove mYouTube's custom adblock parser, custom host lists, cosmetic ad-hiding scripts, SponsorBlock/DeArrow integration, and bundled Dark Reader extension. Route WebView network requests through Brave's native adblock-rust engine only, and use Brave's official default adblock and privacy filter catalog plus the engine's bundled native resources.
+- **Dark mode:** Use Android WebView's built-in FORCE_DARK support instead of the bundled Dark Reader extension.
+- **Playback:** Keep mYouTube's native background playback and Picture-in-Picture app functionality; these are not browser extensions.
+- **CI:** Pending.
+- **Device test:** Pending user feedback.
