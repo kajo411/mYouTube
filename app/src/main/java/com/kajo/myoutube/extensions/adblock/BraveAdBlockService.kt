@@ -121,7 +121,7 @@ class BraveAdBlockService : Service() {
                     ) {
                         append("||")
                         append(domain)
-                        append("^\\n")
+                        append("^\n")
                     }
                 }
             }
