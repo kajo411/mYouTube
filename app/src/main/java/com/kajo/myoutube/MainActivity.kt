@@ -244,7 +244,10 @@ class MainActivity : Activity() {
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 persistLastPage(url)
                 offlinePanel.visibility = View.GONE
-                webView.visibility = View.INVISIBLE
+                // Keep the WebView visible while navigation is in progress.
+                // Hiding it until onPageFinished can leave the launch screen black
+                // indefinitely when a page or visual-state callback never completes.
+                webView.visibility = View.VISIBLE
                 updateStatusBarIconContrast()
             }
 
@@ -290,7 +293,8 @@ class MainActivity : Activity() {
         // it replaces WebChromeClient and silently removes the fullscreen callbacks.
         // Keep the WebView's pre-render surface AMOLED black, regardless of system light mode.
         webView.setBackgroundColor(Color.BLACK)
-        webView.visibility = View.INVISIBLE
+        // Show the WebView's black-backed loading surface immediately at launch.
+        webView.visibility = View.VISIBLE
         WebView.setWebContentsDebuggingEnabled(false)
         webView.setInitialScale(0)
         webView.settings.userAgentString = webView.settings.userAgentString
