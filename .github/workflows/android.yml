@@ -19,11 +19,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -132,8 +132,8 @@ jobs:
           generate_release_notes: false
           body: |
             ## Fixes
-            - Replace the limited custom ABP parser with a native WebView ad-filter engine.
-            - Add AdGuard Base, EasyList, and EasyPrivacy subscriptions with element-hiding and scriptlet support.
+            - Replace the limited custom ABP parser with Brave's native adblock-rust engine.
+            - Apply AdGuard Base, EasyList, and EasyPrivacy network and cosmetic filter rules.
 
             **Installation:** If an earlier mYouTube test build is installed, uninstall it before installing this APK. Test builds may use different signing certificates, so Android may reject an in-place update.
           files: ${{ steps.name_apk.outputs.apk_path }}
