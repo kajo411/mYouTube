@@ -191,3 +191,10 @@ This file is the durable project change record. Keep existing entries; append ne
 - Removed stale HaGeZi and YouTube Background third-party attribution folders; neither integration is included in the active build.
 - Preserved Brave Adblock Rust, Brave default filters, mYouTube cosmetic filtering, ad-skip helper, Dark Reader, community video tools, playback, and PiP.
 - Build/CI verification: pending. Device verification: pending.
+
+
+## 2026-12-23 — AMOLED black page theme
+- Expanded YouTube black-surface CSS variables and selectors across browse, watch, comments, menus, dialogs, and related panels.
+- Kept Dark Reader disabled on the active video player page to avoid altering native player controls; applied the same pure-black theme to surrounding watch-page surfaces.
+- Kept WebView force-dark disabled to prevent double inversion; Dark Reader remains the page dark-mode engine outside the player.
+- Version: mYouTube 2.01 rev 7. CI and user device verification pending.
