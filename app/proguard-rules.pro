@@ -3,3 +3,9 @@
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# Preserve Brave adblock-rust JNI entry points and native method names from R8.
+-keep class org.mlm.adblock.** { *; }
+-keepclasseswithmembers class org.mlm.adblock.AdblockEngine {
+    native <methods>;
+}
