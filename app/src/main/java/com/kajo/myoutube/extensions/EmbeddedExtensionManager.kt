@@ -134,7 +134,11 @@ object EmbeddedExtensionManager {
         val candidate = AdblockEngine.create()
         val loaded = runCatching {
             check(candidate.loadFilterList(rules)) { "Native filter engine rejected filter data" }
-            // Network and CSS cosmetic rules work without optional redirect/scriptlet resources.
+            // Load the Brave-compatible scriptlet and redirect resources bundled by the AAR.
+            // This enables filter rules that depend on +js(...) and $redirect.
+            val resources = appContext.assets.open("adblock/resources.json")
+                .bufferedReader(Charsets.UTF_8).use { it.readText() }
+            check(candidate.loadResources(resources)) { "Native filter engine rejected scriptlet resources" }
         }.onFailure {
             Log.e(TAG, "Could not load filter rules", it)
         }.isSuccess
