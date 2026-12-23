@@ -3,3 +3,7 @@
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# Preserve the native ad-filter API and JNI entry points from R8.
+-keep class io.github.edsuns.adfilter.** { *; }
+-keep class io.github.edsuns.adblockclient.** { *; }
