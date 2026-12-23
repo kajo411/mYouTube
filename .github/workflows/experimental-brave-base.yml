@@ -51,6 +51,9 @@ jobs:
           done
           test "$(wc -l < app/src/main/assets/brave-default-filters.txt)" -gt 10000
 
+      - name: Verify Brave adapter Android URI import
+        run: grep -q '^import android.net.Uri$' app/src/main/java/com/kajo/myoutube/adblock/BraveAdBlock.kt
+
       - name: Build experimental APK
         run: gradle --no-daemon --stacktrace assembleDebug
 
