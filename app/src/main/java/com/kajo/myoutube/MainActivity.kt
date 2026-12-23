@@ -97,12 +97,7 @@ class MainActivity : Activity() {
             window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
         setStatusBarDarkIcons(false)
         // Parse the large optional host list off the UI thread so the first frame is not blocked.
-        Thread({
-            EmbeddedExtensionManager.initialize(assets)
-        }, "mYouTube-AdBlockInit").apply {
-            isDaemon = true
-            start()
-        }
+        EmbeddedExtensionManager.initialize(this)
         buildUi()
         configureWebView()
         registerMediaCommandReceiver()
@@ -199,6 +194,7 @@ class MainActivity : Activity() {
         installBackgroundPlaybackDocumentStartScript()
         webView.settings.mediaPlaybackRequiresUserGesture = !settingsPrefs.getBoolean("background_playback", true)
         webView.addJavascriptInterface(PlaybackBridge(), "MyoutubePlayback")
+        EmbeddedExtensionManager.setupWebView(webView)
         // Use Android's default sans-serif as the WebView generic font fallback.
         webView.settings.setStandardFontFamily("sans-serif")
         webView.settings.setSansSerifFontFamily("sans-serif")
@@ -223,12 +219,7 @@ class MainActivity : Activity() {
         }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
-                // Only filter network subresources. Never block a page navigation,
-                // which keeps YouTube navigation and sign-in flows unaffected.
-                // AdBlock is mandatory for every request, including top-level ad redirects.
-                return if (EmbeddedExtensionManager.shouldBlock(request.url.toString())) {
-                    EmbeddedExtensionManager.emptyResponse()
-                } else null
+                return EmbeddedExtensionManager.shouldIntercept(view, request)
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -241,6 +232,7 @@ class MainActivity : Activity() {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                EmbeddedExtensionManager.onPageStarted(view, url)
                 persistLastPage(url)
                 offlinePanel.visibility = View.GONE
                 webView.visibility = View.INVISIBLE
