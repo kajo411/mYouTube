@@ -25,6 +25,10 @@ android {
     namespace = "app.myoutube"
     compileSdk = 37
 
+    buildFeatures {
+        aidl = true
+    }
+
     defaultConfig {
         applicationId = "app.myoutube"
         minSdk = 35
