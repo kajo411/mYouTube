@@ -43,7 +43,7 @@ jobs:
         id: version
         shell: bash
         run: |
-          VERSION="2.01 rev 2"
+          VERSION="2.01 rev 3"
           TAG_VERSION="${VERSION// /-}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag_version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
@@ -132,8 +132,8 @@ jobs:
           generate_release_notes: false
           body: |
             ## Fixes
-            - Replace the limited custom ABP parser with Brave's native adblock-rust engine.
-            - Apply AdGuard Base, EasyList, and EasyPrivacy network and cosmetic filter rules.
+            - Load Brave-compatible scriptlet and redirect resources alongside network and cosmetic filter rules.
+            - Apply AdGuard Base, EasyList, and EasyPrivacy subscriptions.
 
             **Installation:** If an earlier mYouTube test build is installed, uninstall it before installing this APK. Test builds may use different signing certificates, so Android may reject an in-place update.
           files: ${{ steps.name_apk.outputs.apk_path }}
