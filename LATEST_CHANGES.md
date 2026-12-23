@@ -152,3 +152,14 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Removed:** Remove the Brave adblock-rust integration and its migration-specific dependency/resources from the active app tree.
 - **Version:** 2.01 rev 3 (bug-fix rollback).
 - **Testing:** Pending CI and user retest. No test-pass claim.
+
+
+## 2026-12-23 — Experimental Brave adblock engine
+
+### Experimental branch: `experimental/brave-base`
+- **Change:** Add Brave adblock-rust as an isolated network-filter engine using the existing bundled AdGuard Base, EasyList, and EasyPrivacy subscriptions.
+- **Fallback:** Keep the previous mYouTube filter engine active if native initialization or request evaluation fails.
+- **APK size:** Restrict packaged native libraries to ARM64; do not include Brave Browser or Chromium.
+- **Compatibility:** Use JDK 21 and preserve JNI entry points during APK shrinking.
+- **Build:** Experimental CI workflow added; APK build and size report pending.
+- **Device test:** Pending user testing.
