@@ -93,5 +93,6 @@ dependencies {
     implementation("androidx.browser:browser:1.8.0")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.media:media:1.7.0")
-    implementation("com.google.android.material:material:1.12.0")\n    implementation("io.github.mlm-games:adblock:0.1.3")
+    implementation("com.google.android.material:material:1.12.0")
+    implementation("io.github.mlm-games:adblock:0.1.3")
 }
