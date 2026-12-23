@@ -73,6 +73,7 @@ footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-
 <footer><span id="updated">Live status refreshes automatically</span><a class="small-link" href="https://github.com/kajo411/mYouTube/actions" data-i="all">All build activity ↗</a><a class="small-link" href="https://github.com/kajo411/mYouTube/blob/main/CHANGELOG.md" data-i="changelog">Full changelog ↗</a></footer>
 <div style="margin-top:22px;text-align:center;color:#777;font-size:12px;letter-spacing:.04em">♥️nandya</div>
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
 <script>
 (()=>{
 const API='https://api.github.com/repos/kajo411/mYouTube';
@@ -147,10 +148,31 @@ const artifact=artifacts.find(a=>a.name==='mytMusic-release-apk'&&!a.expired);
 if(!artifact)throw new Error('No downloadable APK artifact');
 title.textContent='mytMusic · Build #'+good.run_number;
 meta.textContent='Latest successful build · '+new Date(good.updated_at||good.created_at).toLocaleString();
-button.href=artifact.archive_download_url;
-button.target='_blank';button.rel='noopener';
+button.href='#';
 button.classList.remove('disabled');button.removeAttribute('aria-disabled');
-button.textContent=lang==='id'?'Unduh APK (.zip) ↓':'Download APK (.zip) ↓';
+button.textContent=lang==='id'?'Unduh APK ↓':'Download APK ↓';
+button.onclick=async(event)=>{
+event.preventDefault();
+const original=button.textContent;
+button.textContent=lang==='id'?'Menyiapkan APK…':'Preparing APK…';
+button.classList.add('disabled');
+try{
+if(!window.JSZip)throw new Error('ZIP extractor unavailable');
+const archive=await fetch(artifact.archive_download_url,{cache:'no-store'});
+if(!archive.ok)throw new Error('Artifact download failed');
+const zip=await window.JSZip.loadAsync(await archive.blob());
+const apkEntry=Object.values(zip.files).find(file=>!file.dir&&file.name.toLowerCase().endsWith('.apk'));
+if(!apkEntry)throw new Error('APK not found in artifact');
+const apkBlob=await apkEntry.async('blob');
+const url=URL.createObjectURL(new Blob([apkBlob],{type:'application/vnd.android.package-archive'}));
+const link=document.createElement('a');link.href=url;link.download='mytMusic.apk';document.body.appendChild(link);link.click();link.remove();
+setTimeout(()=>URL.revokeObjectURL(url),60000);
+button.textContent=lang==='id'?'Unduh APK ↓':'Download APK ↓';
+}catch(error){
+button.textContent=lang==='id'?'Gagal — buka build':'Failed — open build';
+button.onclick=()=>window.open(good.html_url,'_blank','noopener');
+}finally{button.classList.remove('disabled')}
+};
 }catch(error){
 meta.textContent=lang==='id'?'APK build terbaru belum tersedia.':'Latest APK build is not available yet.';
 button.href='https://github.com/kajo411/mytMusic/actions';
