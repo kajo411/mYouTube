@@ -140,3 +140,15 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Build compatibility:** CI and app bytecode target JDK 21 to support the native wrapper's Java 21 class files.
 - **Device test:** Pending user testing. No emulator test performed for this revision.
 - **CI / APK:** Pending.
+
+
+## 2026-12-23 — Adblock scriptlet and redirect resources
+
+### Build #276 (planned) — mYouTube 2.01 rev 3
+- **Base:** edd86e13dd02d55b6c4777af651e2a8b23806ae0
+- **Finding:** Build #275 passed CI and opened in the emulator, but an in-player GoCar Kids ad appeared during playback. Testing stopped at the first ad.
+- **Fix:** Load the Brave-compatible scriptlet and redirect resource bundle shipped with the adblock engine. The previous integration loaded filter lists but omitted these resources, leaving `+js(...)` and redirect-based rules unavailable.
+- **Limitation:** This improves filter compatibility; it does not guarantee removal of YouTube server-side or stream-stitched ads.
+- **Version:** 2.01 rev 3.
+- **CI / APK:** Pending.
+- **Emulator / device test:** Pending.
