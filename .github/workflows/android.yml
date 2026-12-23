@@ -68,8 +68,8 @@ jobs:
         id: version
         shell: bash
         run: |
-          VERSION="2.01 rev 9"
-          TAG_VERSION="${VERSION// /-}"
+          VERSION="2.02"
+          TAG_VERSION="2.02"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag_version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
           echo "VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
@@ -169,11 +169,12 @@ jobs:
           generate_release_notes: false
           body: |
             ## Changes
-            - Add an in-player playback speed selector from 0.5× to 2×.
+            - Remove the app-injected playback speed control.
+            - Warm up YouTube page and playback API connections when supported by WebView.
 
             ## Fixes
-            - Reduce ad-filter overhead on video and audio streams to help playback start more responsively.
-            - Keep the selected playback speed when YouTube replaces the video element.
+            - Preserve background playback while removing the custom speed-control script.
+            - Keep YouTube cookies, cache, and native player behavior unchanged.
 
             **Installation:** If an earlier mYouTube test build is installed, uninstall it before installing this APK. Test builds may use different signing certificates, so Android may reject an in-place update.
           files: ${{ steps.name_apk.outputs.apk_path }}

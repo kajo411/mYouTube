@@ -33,8 +33,8 @@ android {
         applicationId = "app.myoutube"
         minSdk = 35
         targetSdk = 34
-        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
-        versionName = System.getenv("VERSION_NAME") ?: "0.1.0-beta.1"
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 202
+        versionName = System.getenv("VERSION_NAME") ?: "2.02"
     }
 
     signingConfigs {
