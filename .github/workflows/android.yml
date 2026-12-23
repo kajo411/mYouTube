@@ -19,11 +19,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Set up JDK 21
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "17"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -38,12 +38,24 @@ jobs:
           mkdir -p app/src/main/assets
           cp /tmp/myoutube-darkreader/node_modules/darkreader/darkreader.js app/src/main/assets/darkreader.min.js
           test -s app/src/main/assets/darkreader.min.js
+      - name: Fetch and prepare HaGeZi Multi PRO host rules
+        run: |
+          mkdir -p app/src/main/assets
+          curl --fail --location --silent --show-error --retry 3 --retry-all-errors https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt --output /tmp/hagezi-pro.txt
+          awk 'substr($0,1,2)=="||" && substr($0,length($0),1)=="^" { domain=substr($0,3,length($0)-3); if (domain ~ /^[A-Za-z0-9.-]+$/) print tolower(domain) }' /tmp/hagezi-pro.txt | LC_ALL=C sort -u > app/src/main/assets/hagezi-pro-domains.txt
+          test "$(wc -l < app/src/main/assets/hagezi-pro-domains.txt)" -gt 10000
+      - name: Fetch maintained EasyList network filters
+        run: |
+          curl --fail --location --silent --show-error --retry 3 --retry-all-errors https://easylist.to/easylist/easylist.txt --output app/src/main/assets/easylist.txt
+          curl --fail --location --silent --show-error --retry 3 --retry-all-errors https://easylist.to/easylist/easyprivacy.txt --output app/src/main/assets/easyprivacy.txt
+          test "$(wc -l < app/src/main/assets/easylist.txt)" -gt 1000
+          test "$(wc -l < app/src/main/assets/easyprivacy.txt)" -gt 1000
       - name: Calculate version and Android version code
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         id: version
         shell: bash
         run: |
-          VERSION="2.01 rev 2"
+          VERSION="2.01 rev 3"
           TAG_VERSION="${VERSION// /-}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag_version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
@@ -132,8 +144,8 @@ jobs:
           generate_release_notes: false
           body: |
             ## Fixes
-            - Replace the limited custom ABP parser with Brave's native adblock-rust engine.
-            - Apply AdGuard Base, EasyList, and EasyPrivacy network and cosmetic filter rules.
+            - Restore the previous built-in adblock implementation and remove the Brave adblock-rust migration.
+            - Keep the existing embedded extension framework and community video tools.
 
             **Installation:** If an earlier mYouTube test build is installed, uninstall it before installing this APK. Test builds may use different signing certificates, so Android may reject an in-place update.
           files: ${{ steps.name_apk.outputs.apk_path }}

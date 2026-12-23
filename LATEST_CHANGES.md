@@ -140,3 +140,15 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Build compatibility:** CI and app bytecode target JDK 21 to support the native wrapper's Java 21 class files.
 - **Device test:** Pending user testing. No emulator test performed for this revision.
 - **CI / APK:** Pending.
+
+
+## 2026-12-23 — Revert Brave adblock-rust migration
+
+### Planned build — mYouTube 2.01 rev 3
+- **Base:** edd86e13dd02d55b6c4777af651e2a8b23806ae0
+- **Reason:** The Brave adblock-rust extension migration caused severe application bugs during user testing.
+- **Revert:** Restore the previous built-in AdBlockEngine and its EasyList, EasyPrivacy, and HaGeZi rule pipeline from the pre-migration revision.
+- **Preserved:** Keep the embedded extension framework, SponsorBlock/DeArrow community video tools, and the prior in-player ad-handling changes.
+- **Removed:** Remove the Brave adblock-rust integration and its migration-specific dependency/resources from the active app tree.
+- **Version:** 2.01 rev 3 (bug-fix rollback).
+- **Testing:** Pending CI and user retest. No test-pass claim.
