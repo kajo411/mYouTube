@@ -1,9 +1,7 @@
-mYouTube uses AdblockAndroid 1.0 by Edsuns for WebView content filtering.
+mYouTube includes io.github.mlm-games:adblock:0.1.3, a Kotlin/JNI wrapper around Brave's adblock-rust engine.
 
-Source: https://github.com/Edsuns/AdblockAndroid/tree/a585487eb19328f635a5b7b983fa38d4c97f2bc8
-Artifact: com.github.Edsuns.AdblockAndroid:ad-filter:1.0
-License: GNU Lesser General Public License 2.1 (LGPL-2.1).
-License text: licenses/LGPL-2.1-AdblockAndroid.txt
+Upstream: https://github.com/mlm-games/adblock-rs-kt-wrapper
+License: Mozilla Public License 2.0 (MPL-2.0).
+License text: licenses/MPL-2.0.txt
 
-The mYouTube application source is available at https://github.com/kajo411/mYouTube.
-The upstream library source is available at the source link above.
+Filter subscriptions are downloaded from AdGuard Base, EasyList, and EasyPrivacy. Their respective maintainers and license notices remain with the source lists.
