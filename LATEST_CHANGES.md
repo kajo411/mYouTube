@@ -208,3 +208,14 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Version:** 2.01 rev 8.
 - **CI:** Pending.
 - **Device test:** Pending user verification on the device.
+
+
+## 2026-12-23 — Playback speed and stream-request optimization
+
+### Build — mYouTube 2.01 rev 9
+- **Reason:** Add a direct playback-speed control and reduce avoidable work on streaming requests that could contribute to slow playback startup.
+- **Changes:** Add an in-player speed menu with 0.5×, 0.75×, 1×, 1.25×, 1.5×, 1.75×, and 2× options. Preserve the selected speed for the current YouTube tab session and reapply it when the video element is replaced.
+- **Optimization:** Skip synchronous Brave filter-engine IPC for requests identified as video/audio media or common HLS/DASH segments and manifests. Keep Brave filtering active for ordinary page, script, image, and tracking requests.
+- **Version:** 2.01 rev 9.
+- **CI / APK:** Pending.
+- **Device test:** Pending user verification; buffering improvements are not claimed until tested.
