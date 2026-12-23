@@ -164,3 +164,12 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Preserved:** Android WebView, SponsorBlock/DeArrow, background playback, and PiP.
 - **Version:** 2.01 rev 4 (bug-fix revision).
 - **Testing:** Pending CI and user device testing. No test-pass claim.
+
+
+## 2026-12-23 — YouTube playback allowlist correction
+
+### Build #294 — mYouTube 2.01 rev 5
+- **Reason:** User reported videos remain buffering on 2.01 rev 4 after enabling Brave default filters.
+- **Fix:** Exclude only `googlevideo.com`, `youtubei.googleapis.com`, and `youtube.googleapis.com` from network blocking, including their subdomains. This protects video segments and essential playback configuration while leaving Brave filtering active for other requests.
+- **Scope:** Applied in both the extension adapter and isolated native service as defense in depth.
+- **Testing:** CI build pending; real-device playback test pending user verification.
