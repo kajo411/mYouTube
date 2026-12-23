@@ -198,3 +198,13 @@ This file is the durable project change record. Keep existing entries; append ne
 - Kept Dark Reader disabled on the active video player page to avoid altering native player controls; applied the same pure-black theme to surrounding watch-page surfaces.
 - Kept WebView force-dark disabled to prevent double inversion; Dark Reader remains the page dark-mode engine outside the player.
 - Version: mYouTube 2.01 rev 7. CI and user device verification pending.
+
+
+## 2026-12-23 — Smoother fullscreen video transition
+
+### Build — mYouTube 2.01 rev 8
+- **Reason:** The transition between inline playback and fullscreen felt abrupt and could visibly judder.
+- **Change:** Add short hardware-accelerated alpha transitions when entering and leaving fullscreen. Avoid scaling the video surface during its initial layout, and guard against duplicate exit callbacks.
+- **Version:** 2.01 rev 8.
+- **CI:** Pending.
+- **Device test:** Pending user verification on the device.
