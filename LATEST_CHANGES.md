@@ -229,3 +229,13 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Scope:** This warms origin connections only. YouTube continues to control video segment buffering and adaptive quality; no buffering increase is claimed.
 - **CI / APK:** Pending.
 - **Device test:** Pending user verification.
+
+
+## 2026-12-23 — mYouTube 2.02
+
+- **Merge:** PR #15 merged into `main` at `4d092922236ac599c8d8781da82405a491628c7a`.
+- **Changes:** Remove the app-injected playback speed control and add guarded WebView preconnect for YouTube page and playback API origins.
+- **Preserved:** Background playback, default WebView profile, cookies, cache, and YouTube-native player controls.
+- **Version:** 2.02.
+- **CI / APK:** Build #323 queued/in progress at the time of this log entry.
+- **Device test:** User confirmed playback speed control is gone, preconnect behavior is acceptable, and background playback works on the previously supplied test APK.
