@@ -60,7 +60,7 @@ jobs:
             echo "! Source: $url" >> app/src/main/assets/brave-default-filters.txt
             curl --fail --location --silent --show-error --retry 3 --retry-all-errors "$url" \
               >> app/src/main/assets/brave-default-filters.txt
-            printf '\\n' >> app/src/main/assets/brave-default-filters.txt
+            printf '\n' >> app/src/main/assets/brave-default-filters.txt
           done
           test "$(wc -l < app/src/main/assets/brave-default-filters.txt)" -gt 10000
       - name: Calculate version and Android version code
