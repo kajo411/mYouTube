@@ -182,3 +182,12 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Change:** Scope skip-control lookup to YouTube's video player, reduce the polling frequency, and debounce mutation-triggered scans.
 - **Preserved:** Brave network filtering, cosmetic ad-hiding CSS, playback-host allowlist, background playback, and PiP.
 - **Testing:** CI and user playback/buffering verification pending. No performance improvement or ad-block result is claimed before testing.
+
+
+## 2026-12-23 — Remove unused project leftovers
+- Removed the unused legacy `myoutube-filters.txt` asset; runtime network filtering loads Brave default filters through the isolated Brave AdBlock service.
+- Removed unused `SettingsActivity`, `KioskWebViewClient`, and `WindowGuard` classes after confirming they are not declared or referenced by the active app flow.
+- Removed unused AndroidX Browser and Material Components dependencies; no imports or runtime references were found.
+- Removed stale HaGeZi and YouTube Background third-party attribution folders; neither integration is included in the active build.
+- Preserved Brave Adblock Rust, Brave default filters, mYouTube cosmetic filtering, ad-skip helper, Dark Reader, community video tools, playback, and PiP.
+- Build/CI verification: pending. Device verification: pending.
