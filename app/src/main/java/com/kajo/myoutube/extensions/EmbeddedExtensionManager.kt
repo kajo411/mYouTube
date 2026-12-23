@@ -52,16 +52,26 @@ object EmbeddedExtensionManager {
                 val cacheDir = File(appContext.filesDir, "adblock").apply { mkdirs() }
                 val cachedRules = readCachedRules(cacheDir)
                 if (cachedRules.isNotBlank()) {
-                    buildAndPublish(cachedRules, cacheDir)
+                    buildAndPublish(cachedRules)
                 }
 
                 val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 val lastUpdate = prefs.getLong(LAST_UPDATE, 0L)
-                if (cachedRules.isBlank() || System.currentTimeMillis() - lastUpdate >= UPDATE_INTERVAL_MS) {
+                val cacheComplete = subscriptions.keys.all { name ->
+                    File(cacheDir, name).let { it.isFile && it.length() > 0L }
+                }
+                if (cachedRules.isBlank() || !cacheComplete ||
+                    System.currentTimeMillis() - lastUpdate >= UPDATE_INTERVAL_MS
+                ) {
                     val refreshed = downloadSubscriptions(cacheDir)
                     if (refreshed.isNotBlank()) {
-                        buildAndPublish(refreshed, cacheDir)
-                        prefs.edit().putLong(LAST_UPDATE, System.currentTimeMillis()).apply()
+                        buildAndPublish(refreshed)
+                        val completeAfterRefresh = subscriptions.keys.all { name ->
+                            File(cacheDir, name).let { it.isFile && it.length() > 0L }
+                        }
+                        if (completeAfterRefresh) {
+                            prefs.edit().putLong(LAST_UPDATE, System.currentTimeMillis()).apply()
+                        }
                     } else if (cachedRules.isBlank()) {
                         Log.w(TAG, "No filter lists could be loaded; ad blocking remains inactive")
                     }
@@ -119,13 +129,12 @@ object EmbeddedExtensionManager {
         return readCachedRules(cacheDir)
     }
 
-    private fun buildAndPublish(rules: String, cacheDir: File) {
+    private fun buildAndPublish(rules: String) {
         val candidate = AdblockEngine.create()
         val loaded = runCatching {
             check(candidate.loadFilterList(rules)) { "Native filter engine rejected filter data" }
             // Network and cosmetic rules work without optional scriptlet resources.
             candidate.loadResources("[]")
-            candidate.serializeTo(File(cacheDir, "engine.bin"))
         }.onFailure {
             Log.e(TAG, "Could not load filter rules", it)
         }.isSuccess
@@ -142,7 +151,7 @@ object EmbeddedExtensionManager {
         }
     }
 
-    fun shouldIntercept(webView: WebView, request: WebResourceRequest): WebResourceResponse? {
+    fun shouldIntercept(request: WebResourceRequest): WebResourceResponse? {
         if (request.isForMainFrame) return null
         if (engine == null) return null
         val requestUrl = request.url.toString()
