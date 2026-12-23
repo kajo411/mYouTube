@@ -34,6 +34,7 @@ jobs:
           grep -q 'aidl = true' app/build.gradle.kts
           grep -q 'class BraveAdBlockService' app/src/main/java/com/kajo/myoutube/extensions/adblock/BraveAdBlockService.kt
           grep -q 'class IBraveAdBlockService' app/src/main/aidl/com/kajo/myoutube/extensions/adblock/IBraveAdBlockService.aidl
+          grep -q 'brave-default-filters.txt' app/src/main/java/com/kajo/myoutube/extensions/adblock/BraveAdBlockService.kt
           test ! -f app/src/main/java/com/kajo/myoutube/adblock/AdBlockEngine.kt
       - name: Set up Node.js for Dark Reader
         uses: actions/setup-node@v4
@@ -45,18 +46,23 @@ jobs:
           mkdir -p app/src/main/assets
           cp /tmp/myoutube-darkreader/node_modules/darkreader/darkreader.js app/src/main/assets/darkreader.min.js
           test -s app/src/main/assets/darkreader.min.js
-      - name: Fetch and prepare HaGeZi Multi PRO host rules
+      - name: Fetch Brave default filter lists
         run: |
+          set -euo pipefail
           mkdir -p app/src/main/assets
-          curl --fail --location --silent --show-error --retry 3 --retry-all-errors https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt --output /tmp/hagezi-pro.txt
-          awk 'substr($0,1,2)=="||" && substr($0,length($0),1)=="^" { domain=substr($0,3,length($0)-3); if (domain ~ /^[A-Za-z0-9.-]+$/) print tolower(domain) }' /tmp/hagezi-pro.txt | LC_ALL=C sort -u > app/src/main/assets/hagezi-pro-domains.txt
-          test "$(wc -l < app/src/main/assets/hagezi-pro-domains.txt)" -gt 10000
-      - name: Fetch maintained EasyList network filters
-        run: |
-          curl --fail --location --silent --show-error --retry 3 --retry-all-errors https://easylist.to/easylist/easylist.txt --output app/src/main/assets/easylist.txt
-          curl --fail --location --silent --show-error --retry 3 --retry-all-errors https://easylist.to/easylist/easyprivacy.txt --output app/src/main/assets/easyprivacy.txt
-          test "$(wc -l < app/src/main/assets/easylist.txt)" -gt 1000
-          test "$(wc -l < app/src/main/assets/easyprivacy.txt)" -gt 1000
+          curl --fail --location --silent --show-error --retry 3 --retry-all-errors \
+            https://raw.githubusercontent.com/brave/adblock-resources/master/filter_lists/list_catalog.json \
+            --output /tmp/brave-filter-catalog.json
+          mapfile -t filter_urls < <(jq -r '.[] | select(.title == "Brave Default Adblock Filters" or .title == "Brave Default Privacy Filters") | .sources[].url' /tmp/brave-filter-catalog.json)
+          test "${#filter_urls[@]}" -gt 0
+          : > app/src/main/assets/brave-default-filters.txt
+          for url in "${filter_urls[@]}"; do
+            echo "! Source: $url" >> app/src/main/assets/brave-default-filters.txt
+            curl --fail --location --silent --show-error --retry 3 --retry-all-errors "$url" \
+              >> app/src/main/assets/brave-default-filters.txt
+            printf '\\n' >> app/src/main/assets/brave-default-filters.txt
+          done
+          test "$(wc -l < app/src/main/assets/brave-default-filters.txt)" -gt 10000
       - name: Calculate version and Android version code
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         id: version
