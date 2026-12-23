@@ -67,8 +67,8 @@ class MainActivity : Activity() {
             if (::webView.isInitialized) webView.evaluateJavascript(script, null)
         }
     }
-    private val settingsPrefs by lazy { getSharedPreferences("myoutube_settings", MODE_PRIVATE) }
-    private val homeUrl = "https://m.youtube.com/"
+    private val settingsPrefs by lazy { getSharedPreferences("mytmusic_settings", MODE_PRIVATE) }
+    private val homeUrl = "https://music.youtube.com/"
     private val darkReaderSource by lazy(LazyThreadSafetyMode.NONE) {
         assets.open("darkreader.min.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
     }
@@ -101,7 +101,7 @@ class MainActivity : Activity() {
         // Parse the large optional host list off the UI thread so the first frame is not blocked.
         Thread({
             EmbeddedExtensionManager.initialize(applicationContext)
-        }, "mYouTube-AdBlockInit").apply {
+        }, "mytMusic-AdBlockInit").apply {
             isDaemon = true
             start()
         }
@@ -316,7 +316,7 @@ class MainActivity : Activity() {
         runCatching {
             val profile = WebViewCompat.getProfile(webView)
             listOf(
-                "https://m.youtube.com",
+                "https://music.youtube.com",
                 "https://youtubei.googleapis.com"
             ).forEach { origin ->
                 runCatching { profile.preconnect(origin) }
