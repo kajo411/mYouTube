@@ -4,7 +4,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import com.kajo.myoutube.adblock.AdBlockEngine
+import com.kajo.myoutube.extensions.EmbeddedExtensionManager
 
 class KioskWebViewClient(
     private val onExternalSignIn: (android.net.Uri) -> Unit
@@ -13,8 +13,6 @@ class KioskWebViewClient(
         view: WebView,
         request: WebResourceRequest
     ): WebResourceResponse? {
-        return if (AdBlockEngine.shouldBlock(request.url.toString())) {
-            AdBlockEngine.emptyResponse()
-        } else null
+        return EmbeddedExtensionManager.shouldIntercept(request)
     }
 }
