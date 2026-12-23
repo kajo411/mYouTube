@@ -367,11 +367,22 @@ class MainActivity : Activity() {
 
               // Click only YouTube's explicit ad-skip control. Never skip arbitrary player buttons.
               function trySkipAd() {
+                // Only act on controls that are explicitly part of YouTube's ad UI.
+                // This avoids clicking ordinary player, navigation, or page buttons.
+                var player = document.querySelector('.html5-video-player');
+                var adActive = !!(player && (
+                  player.classList.contains('ad-showing') ||
+                  player.classList.contains('ad-interrupting')
+                ));
                 var selectors = [
+                  '.ytp-ad-skip-button-slot button',
+                  '.ytp-ad-skip-button-slot [role="button"]',
+                  '.ytp-ad-skip-button-container button',
                   'button.ytp-ad-skip-button',
                   'button.ytp-skip-ad-button',
                   'button.ytp-ad-skip-button-modern',
-                  '.ytp-ad-skip-button-slot button',
+                  '.ytp-ad-player-overlay button[aria-label*="skip" i]',
+                  '.ytp-ad-player-overlay [role="button"][aria-label*="skip" i]',
                   'button[aria-label*="Skip ad" i]',
                   'button[title*="Skip ad" i]'
                 ];
@@ -383,11 +394,14 @@ class MainActivity : Activity() {
                   var label = ((button.getAttribute('aria-label') || '') + ' ' +
                     (button.getAttribute('title') || '') + ' ' +
                     (button.innerText || '')).toLowerCase();
-                  var isSkipAd = /skip\s+ads?/.test(label) ||
-                    button.matches('button.ytp-ad-skip-button,button.ytp-skip-ad-button,button.ytp-ad-skip-button-modern,.ytp-ad-skip-button-slot button');
+                  var inAdControl = !!button.closest(
+                    '.ytp-ad-skip-button-slot,.ytp-ad-skip-button-container,.ytp-ad-player-overlay'
+                  );
+                  var isSkipAd = inAdControl ||
+                    (adActive && /skip\\s+ads?/.test(label));
                   if (isSkipAd && rect.width > 0 && rect.height > 0 &&
                       style.display !== 'none' && style.visibility !== 'hidden' &&
-                      !button.disabled) {
+                      style.pointerEvents !== 'none' && !button.disabled) {
                     button.click();
                     return true;
                   }
@@ -403,6 +417,7 @@ class MainActivity : Activity() {
               if (!window.__myoutubeAdBlockObserver && document.documentElement) {
                 window.__myoutubeAdBlockObserver = new MutationObserver(function() {
                   if (!document.getElementById(styleId)) installStyle();
+                  trySkipAd();
                 });
                 window.__myoutubeAdBlockObserver.observe(document.documentElement, {
                   childList: true,
