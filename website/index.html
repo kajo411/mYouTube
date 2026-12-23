@@ -133,7 +133,7 @@ const latest=android[0];if(!latest)throw new Error('No build run found');
 const jobsResponse=await fetch(api+'/actions/runs/'+latest.id+'/jobs?per_page=100',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
 const jobs=jobsResponse.ok?(await jobsResponse.json()).jobs||[]:[];
 const steps=jobs.flatMap(j=>j.steps||[]).filter(s=>s.name!=='Set up job'&&!s.name.startsWith('Post ')&&s.name!=='Complete job');
-const completed=steps.filter(s=>s.status==='completed').length;
+const completed=steps.filter(s=>s.conclusion==='success'||s.conclusion==='failure').length;
 const current=steps.find(s=>s.status==='in_progress');
 const percent=steps.length?Math.min(100,Math.round(completed/steps.length*100)):0;
 const state=latest.status==='completed'?(latest.conclusion||'unknown'):latest.status;
