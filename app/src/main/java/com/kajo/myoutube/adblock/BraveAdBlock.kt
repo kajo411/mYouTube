@@ -2,7 +2,6 @@ package com.kajo.myoutube.adblock
 
 import android.content.res.AssetManager
 import android.net.Uri
-import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import org.json.JSONObject
 import org.mlm.adblock.AdblockEngine
