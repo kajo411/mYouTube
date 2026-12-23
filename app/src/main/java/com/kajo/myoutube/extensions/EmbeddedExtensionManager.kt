@@ -1,60 +1,45 @@
 package com.kajo.myoutube.extensions
 
 import android.content.Context
-import android.content.res.AssetManager
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import com.kajo.myoutube.CommunityVideoTools
-import com.kajo.myoutube.adblock.AdBlockEngine
+import com.kajo.myoutube.extensions.adblock.BraveAdBlockExtension
+import java.io.ByteArrayInputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Registry and lifecycle for extensions embedded in the mYouTube APK.
- * Modules are bundled, automatically enabled, and isolated from one another.
- * No external packages, downloaded executable code, or extension UI are used.
+ * Extensions are bundled and automatically enabled; no external package
+ * installation or user-facing extension manager is required.
  */
 object EmbeddedExtensionManager {
-    private data class BuiltInExtension(
-        val id: String,
-        val initialize: ((AssetManager) -> Unit)? = null,
-        val onPageFinished: ((Context, WebView, String) -> Unit)? = null
-    )
-
     private val initialized = AtomicBoolean(false)
-    private val extensions = listOf(
-        BuiltInExtension(
-            id = "adblock",
-            initialize = { assets ->
-                AdBlockEngine.loadFilterRules(assets)
-                AdBlockEngine.loadHaGeZiBlocklist(assets)
-            }
-        ),
-        BuiltInExtension(
-            id = "sponsorblock-dearrow",
-            onPageFinished = { context, webView, url ->
-                CommunityVideoTools.install(context, webView, url)
-            }
-        )
-    )
 
-    /** Load bundled extension data once; caller should invoke off the UI thread. */
-    fun initialize(assets: AssetManager) {
+    fun initialize(context: Context) {
         if (!initialized.compareAndSet(false, true)) return
-        extensions.forEach { extension ->
-            runCatching { extension.initialize?.invoke(assets) }
-        }
+        BraveAdBlockExtension.initialize(context.applicationContext)
     }
 
-    /** Network interception entry point for the embedded ad-blocking module. */
-    fun shouldBlock(url: String): Boolean =
-        runCatching { AdBlockEngine.shouldBlock(url) }.getOrDefault(false)
+    /** Network filtering is delegated to the Brave extension process. */
+    fun shouldBlock(requestUrl: String, referer: String, acceptHeader: String): Boolean =
+        BraveAdBlockExtension.shouldBlock(requestUrl, referer, acceptHeader)
 
-    fun emptyResponse(): WebResourceResponse = AdBlockEngine.emptyResponse()
+    fun emptyResponse(): WebResourceResponse = WebResourceResponse(
+        "text/plain",
+        "utf-8",
+        204,
+        "No Content",
+        emptyMap(),
+        ByteArrayInputStream(ByteArray(0))
+    )
 
-    /** Notify page-aware extensions after each completed navigation. */
+    fun onPageStarted(url: String) {
+        BraveAdBlockExtension.onPageStarted(url)
+    }
+
+    /** Page-aware extensions run in the WebView only after navigation completes. */
     fun onPageFinished(context: Context, webView: WebView, url: String) {
-        extensions.forEach { extension ->
-            runCatching { extension.onPageFinished?.invoke(context, webView, url) }
-        }
+        runCatching { CommunityVideoTools.install(context, webView, url) }
     }
 }
