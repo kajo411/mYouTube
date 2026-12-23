@@ -27,6 +27,10 @@ android {
 
     defaultConfig {
         applicationId = "app.myoutube"
+        ndk {
+            // The experimental APK targets ARM64 only.
+            abiFilters += "arm64-v8a"
+        }
         minSdk = 35
         targetSdk = 34
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
@@ -90,4 +94,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.media:media:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
+    // Brave adblock-rust JNI engine; no Brave browser or Chromium runtime is bundled.
+    implementation("io.github.mlm-games:adblock:0.1.3")
 }
