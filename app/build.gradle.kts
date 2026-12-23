@@ -23,7 +23,7 @@ val releaseKeyPassword = System.getenv("SIGNING_KEY_PASSWORD")
 
 android {
     namespace = "app.myoutube"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "app.myoutube"
