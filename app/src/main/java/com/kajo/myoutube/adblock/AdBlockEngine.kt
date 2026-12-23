@@ -98,7 +98,7 @@ object AdBlockEngine {
     private fun parseRule(raw: String): NetworkRule? {
         var line = raw.trim()
         if (line.isEmpty() || line.startsWith("!") || line.startsWith("[") ||
-            line.startsWith("#") || line.indexOf(36.toChar()) >= 0 || line.startsWith("/")
+            line.startsWith("#") || line.startsWith("/")
         ) return null
 
         val exception = line.startsWith("@@")

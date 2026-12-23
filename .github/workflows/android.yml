@@ -55,7 +55,7 @@ jobs:
         id: version
         shell: bash
         run: |
-          VERSION="2.00 rev 5"
+          VERSION="2.00 rev 6"
           TAG_VERSION="${VERSION// /-}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag_version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
@@ -145,6 +145,7 @@ jobs:
           body: |
             ## Fixes
             - Expand network ad filtering with maintained EasyList and EasyPrivacy rules.
+            - Correctly parse rules that include ABP options.
 
             **Installation:** If an earlier mYouTube test build is installed, uninstall it before installing this APK. Test builds may use different signing certificates, so Android may reject an in-place update.
           files: ${{ steps.name_apk.outputs.apk_path }}
