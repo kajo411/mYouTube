@@ -54,10 +54,10 @@ android {
 
     buildTypes {
         getByName("debug") {
-            // Beta artifacts may use the debug signing key when release signing is unavailable.
-            // Keep these user-facing test APKs optimized as well.
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // Keep experimental JNI builds unminified until native startup is verified.
+            // R8 shrinking stays enabled for release builds only.
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
