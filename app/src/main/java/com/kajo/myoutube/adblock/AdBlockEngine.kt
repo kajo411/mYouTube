@@ -137,17 +137,26 @@ object AdBlockEngine {
         val isFirstPartyAdEndpoint = isYoutubeOrGoogle &&
             blockedPathMarkers.any { path.lowercase().contains(it) }
 
-        // Preserve YouTube playback/media, thumbnails, sign-in, and Google resources.
-        if (isProtectedHost(host) && !isFirstPartyAdEndpoint) return false
-
         val rules = networkRules
-        if (rules.any { it.exception && it.matches(host, path, url) }) return false
-        if (rules.any { !it.exception && it.matches(host, path, url) }) return true
 
-        if (!isProtectedHost(host) &&
-            (blockedHosts.any { host == it || host.endsWith(".$it") } || isInHaGeZiList(host))
-        ) return true
-        return isFirstPartyAdEndpoint
+        // Exceptions must be evaluated before protection so ABP allow-rules retain
+        // their intended precedence on every host.
+        if (rules.any { it.exception && it.matches(host, path, url) }) return false
+
+        // YouTube and Google also serve essential playback, thumbnails, and account
+        // traffic. Never apply broad host-only rules to these protected domains.
+        // Only explicit first-party ad endpoints and path-scoped filter rules may
+        // match there; this keeps ordinary media requests out of the block path.
+        if (isProtectedHost(host)) {
+            if (isFirstPartyAdEndpoint) return true
+            return rules.any { !it.exception && it.pathPrefix != null && it.matches(host, path, url) }
+        }
+
+        if (rules.any { !it.exception && it.matches(host, path, url) }) return true
+        if (blockedHosts.any { host == it || host.endsWith(".$it") } || isInHaGeZiList(host)) {
+            return true
+        }
+        return false
     }
 
     private fun isInHaGeZiList(host: String): Boolean {

@@ -96,3 +96,13 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Change:** Display HDR10, HDR10+, Dolby Vision display capability and HEVC Main10 decoder diagnostics; identify HDR transfer metadata when Media3 reports the input format.
 - **Testing:** CI and emulator playback checks pending. Emulator capability limits must be reported separately from device support.
 - **Version:** 2.00 (new playback feature).
+
+
+## 2026-12-23 — Ad-filter protected-host rule handling
+
+### Build #268 (planned)
+- **Version:** 2.00 rev 8
+- **Reason:** rev7 emulator check showed a video ad still played. Code review found that protected YouTube/Google hosts returned before path-specific filter rules could be evaluated.
+- **Fix:** Evaluate ABP exceptions first, then allow only explicit path-scoped rules on protected hosts; keep broad host-only blocking disabled for YouTube/Google media and account resources.
+- **CI:** Pending.
+- **Device test:** Pending user feedback. Stream-delivered YouTube ads may still use the same media infrastructure as normal video and cannot be guaranteed blockable by URL rules.
