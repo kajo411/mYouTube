@@ -33,30 +33,23 @@ jobs:
         with:
           gradle-version: "9.6.1"
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
-      - name: Bundle Dark Reader
+      - name: Fetch Brave default filter lists
         run: |
-          npm install --prefix /tmp/myoutube-darkreader --no-audit --no-fund --ignore-scripts darkreader@4.9.135
+          set -euo pipefail
           mkdir -p app/src/main/assets
-          cp /tmp/myoutube-darkreader/node_modules/darkreader/darkreader.js app/src/main/assets/darkreader.min.js
-          test -s app/src/main/assets/darkreader.min.js
-
-      - name: Fetch filter subscriptions
-        run: |
-          mkdir -p app/src/main/assets
-          curl --fail --location --silent --show-error --retry 3 --retry-all-errors https://filters.adtidy.org/extension/chromium/filters/2.txt --output app/src/main/assets/adguard-base.txt
-          curl --fail --location --silent --show-error --retry 3 --retry-all-errors https://easylist.to/easylist/easylist.txt --output app/src/main/assets/easylist.txt
-          curl --fail --location --silent --show-error --retry 3 --retry-all-errors https://easylist.to/easylist/easyprivacy.txt --output app/src/main/assets/easyprivacy.txt
-          curl --fail --location --silent --show-error --retry 3 --retry-all-errors https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt --output /tmp/hagezi-pro.txt
-          awk 'substr($0,1,2)=="||" && substr($0,length($0),1)=="^" { domain=substr($0,3,length($0)-3); if (domain ~ /^[A-Za-z0-9.-]+$/) print tolower(domain) }' /tmp/hagezi-pro.txt | LC_ALL=C sort -u > app/src/main/assets/hagezi-pro-domains.txt
-          test "$(wc -l < app/src/main/assets/adguard-base.txt)" -gt 1000
-          test "$(wc -l < app/src/main/assets/easylist.txt)" -gt 1000
-          test "$(wc -l < app/src/main/assets/easyprivacy.txt)" -gt 1000
-          test "$(wc -l < app/src/main/assets/hagezi-pro-domains.txt)" -gt 10000
+          curl --fail --location --silent --show-error --retry 3 --retry-all-errors \
+            https://raw.githubusercontent.com/brave/adblock-resources/master/filter_lists/list_catalog.json \
+            --output /tmp/brave-filter-catalog.json
+          mapfile -t filter_urls < <(jq -r '.[] | select(.title == "Brave Default Adblock Filters" or .title == "Brave Default Privacy Filters") | .sources[].url' /tmp/brave-filter-catalog.json)
+          test "${#filter_urls[@]}" -gt 0
+          : > app/src/main/assets/brave-default-filters.txt
+          for url in "${filter_urls[@]}"; do
+            echo "! Source: $url" >> app/src/main/assets/brave-default-filters.txt
+            curl --fail --location --silent --show-error --retry 3 --retry-all-errors "$url" \
+              >> app/src/main/assets/brave-default-filters.txt
+            printf '\n' >> app/src/main/assets/brave-default-filters.txt
+          done
+          test "$(wc -l < app/src/main/assets/brave-default-filters.txt)" -gt 10000
 
       - name: Build experimental APK
         run: gradle --no-daemon --stacktrace assembleDebug
