@@ -173,3 +173,12 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Fix:** Exclude only `googlevideo.com`, `youtubei.googleapis.com`, and `youtube.googleapis.com` from network blocking, including their subdomains. This protects video segments and essential playback configuration while leaving Brave filtering active for other requests.
 - **Scope:** Applied in both the extension adapter and isolated native service as defense in depth.
 - **Testing:** CI build pending; real-device playback test pending user verification.
+
+
+## 2026-12-23 — Playback responsiveness optimization
+
+### Next Beta build
+- **Reason:** Reduce WebView main-thread work from frequent full-document ad-skip scans while preserving the active ad filters.
+- **Change:** Scope skip-control lookup to YouTube's video player, reduce the polling frequency, and debounce mutation-triggered scans.
+- **Preserved:** Brave network filtering, cosmetic ad-hiding CSS, playback-host allowlist, background playback, and PiP.
+- **Testing:** CI and user playback/buffering verification pending. No performance improvement or ad-block result is claimed before testing.
