@@ -152,3 +152,15 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Removed:** Remove the Brave adblock-rust integration and its migration-specific dependency/resources from the active app tree.
 - **Version:** 2.01 rev 3 (bug-fix rollback).
 - **Testing:** Pending CI and user retest. No test-pass claim.
+
+
+## 2026-12-23 — Isolated Brave adblock extension
+
+### Planned build — mYouTube 2.01 rev 4
+- **Base:** 54acbf4f6ffb2615d6289ce3c5caa647212753b9
+- **Change:** Reintroduce Brave adblock-rust as the built-in `BraveAdBlockExtension`, managed by the existing embedded extension registry.
+- **Isolation:** Load the native engine in a dedicated Android service process (`:adblock`). WebView and the main app remain in the primary process if the native engine fails.
+- **Filtering:** Use the bundled EasyList and EasyPrivacy rules with the existing HaGeZi domain list, evaluated by Brave's native engine.
+- **Preserved:** Android WebView, SponsorBlock/DeArrow, background playback, and PiP.
+- **Version:** 2.01 rev 4 (bug-fix revision).
+- **Testing:** Pending CI and user device testing. No test-pass claim.
