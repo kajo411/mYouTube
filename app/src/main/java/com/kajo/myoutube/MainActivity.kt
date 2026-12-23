@@ -190,6 +190,7 @@ class MainActivity : Activity() {
     }
 
 
+    @Profile.ExperimentalPreconnect
     private fun configureWebView() {
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
