@@ -132,7 +132,7 @@ This file is the durable project change record. Keep existing entries; append ne
 ## 2026-12-23 — Native embedded ad-filter engine migration
 
 ### Planned build — mYouTube 2.01 rev 2
-- **Base:** 96d9774f3c1b146f9183e74756a0bb8e57ae60ec
+- **Base:** e253b9fddca6d42a0840e467820fc05c970e88ef
 - **Reason:** The custom ABP subset parser and host lists did not reliably handle modern filter syntax or YouTube page cosmetics.
 - **Change:** Replace runtime use of the custom parser with AdblockAndroid 1.0, a native WebView filtering library based on Brave's ad-block engine. Enable AdGuard Base, EasyList, and EasyPrivacy subscriptions, including element-hiding and scriptlet processing.
 - **Integration:** Keep the existing embedded extension registry, SponsorBlock/DeArrow integration, WebView playback code, and ad-player fallback behavior.
