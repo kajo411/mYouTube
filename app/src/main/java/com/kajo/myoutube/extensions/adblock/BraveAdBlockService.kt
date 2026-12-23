@@ -15,6 +15,11 @@ import org.mlm.adblock.RequestTypeMapper
 class BraveAdBlockService : Service() {
     companion object {
         private const val TAG = "mYouTube-BraveEngine"
+        private val playbackHosts = setOf(
+            "googlevideo.com",
+            "youtubei.googleapis.com",
+            "youtube.googleapis.com"
+        )
     }
 
     private val engineLock = Any()
@@ -31,6 +36,8 @@ class BraveAdBlockService : Service() {
             val activeEngine = engine ?: return false
             return runCatching {
                 val requestUri = Uri.parse(requestUrl)
+                val host = requestUri.host?.lowercase().orEmpty()
+                if (playbackHosts.any { host == it || host.endsWith(".$it") }) return false
                 val requestType = RequestTypeMapper.from(
                     requestUri,
                     acceptHeader.takeIf { it.isNotBlank() }
