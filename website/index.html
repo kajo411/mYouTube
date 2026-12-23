@@ -150,7 +150,7 @@ meta.textContent='Latest successful build · '+new Date(good.updated_at||good.cr
 button.href=artifact.archive_download_url;
 button.target='_blank';button.rel='noopener';
 button.classList.remove('disabled');button.removeAttribute('aria-disabled');
-button.textContent=lang==='id'?'Unduh APK ↓':'Download APK ↓';
+button.textContent=lang==='id'?'Unduh APK (.zip) ↓':'Download APK (.zip) ↓';
 }catch(error){
 meta.textContent=lang==='id'?'APK build terbaru belum tersedia.':'Latest APK build is not available yet.';
 button.href='https://github.com/kajo411/mytMusic/actions';
