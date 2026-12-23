@@ -98,7 +98,7 @@ class MainActivity : Activity() {
         setStatusBarDarkIcons(false)
         // Parse the large optional host list off the UI thread so the first frame is not blocked.
         Thread({
-            EmbeddedExtensionManager.initialize(assets)
+            EmbeddedExtensionManager.initialize(applicationContext)
         }, "mYouTube-AdBlockInit").apply {
             isDaemon = true
             start()
@@ -226,7 +226,10 @@ class MainActivity : Activity() {
                 // Only filter network subresources. Never block a page navigation,
                 // which keeps YouTube navigation and sign-in flows unaffected.
                 // AdBlock is mandatory for every request, including top-level ad redirects.
-                return if (EmbeddedExtensionManager.shouldBlock(request.url.toString())) {
+                val headers = request.requestHeaders
+                val referer = headers.entries.firstOrNull { it.key.equals("Referer", ignoreCase = true) }?.value.orEmpty()
+                val accept = headers.entries.firstOrNull { it.key.equals("Accept", ignoreCase = true) }?.value.orEmpty()
+                return if (EmbeddedExtensionManager.shouldBlock(request.url.toString(), referer, accept)) {
                     EmbeddedExtensionManager.emptyResponse()
                 } else null
             }
@@ -241,6 +244,7 @@ class MainActivity : Activity() {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                EmbeddedExtensionManager.onPageStarted(url)
                 persistLastPage(url)
                 offlinePanel.visibility = View.GONE
                 webView.visibility = View.INVISIBLE
