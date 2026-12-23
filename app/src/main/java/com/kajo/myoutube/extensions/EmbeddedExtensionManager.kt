@@ -144,10 +144,9 @@ object EmbeddedExtensionManager {
 
     fun shouldIntercept(webView: WebView, request: WebResourceRequest): WebResourceResponse? {
         if (request.isForMainFrame) return null
-        val activeEngine = engine ?: return null
+        if (engine == null) return null
         val requestUrl = request.url.toString()
-        val sourceUrl = webView.url
-            ?: request.requestHeaders["Referer"]
+        val sourceUrl = request.requestHeaders["Referer"]?.takeIf { it.isNotBlank() }
             ?: requestUrl
         val requestType = RequestTypeMapper.from(
             request.url,
