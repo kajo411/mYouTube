@@ -55,7 +55,7 @@ jobs:
         id: version
         shell: bash
         run: |
-          VERSION="2.00 rev 8"
+          VERSION="2.01"
           TAG_VERSION="${VERSION// /-}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag_version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
@@ -143,9 +143,9 @@ jobs:
           prerelease: true
           generate_release_notes: false
           body: |
-            ## Fixes
-            - Fix filter-rule handling on protected YouTube and Google hosts.
-            - Keep path-specific ad rules active without blocking normal playback resources.
+            ## Changes
+            - Add an embedded extension framework for built-in ad filtering and community video tools.
+            - Keep extensions bundled and automatically active without extra settings or installation.
 
             **Installation:** If an earlier mYouTube test build is installed, uninstall it before installing this APK. Test builds may use different signing certificates, so Android may reject an in-place update.
           files: ${{ steps.name_apk.outputs.apk_path }}

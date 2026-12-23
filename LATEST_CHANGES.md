@@ -106,3 +106,13 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Fix:** Evaluate ABP exceptions first, then allow only explicit path-scoped rules on protected hosts; keep broad host-only blocking disabled for YouTube/Google media and account resources.
 - **CI:** Pending.
 - **Device test:** Pending user feedback. Stream-delivered YouTube ads may still use the same media infrastructure as normal video and cannot be guaranteed blockable by URL rules.
+
+
+## 2026-12-23 — Embedded extension framework
+
+### Planned build — mYouTube 2.01 RC
+- **Base:** f090c059d5e61da28ea18a4ba3f862dd930075d8
+- **Change:** Add an internal registry for APK-bundled extensions and route ad filtering plus SponsorBlock/DeArrow page integration through it. Modules remain automatically enabled and isolated, with no extension manager UI, external package installation, or downloaded executable code.
+- **Release type:** New feature; base version advances from 2.00 rev 8 to 2.01.
+- **Device test:** Pending user testing.
+- **CI / APK:** Pending.

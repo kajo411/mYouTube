@@ -42,7 +42,7 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import androidx.webkit.WebViewCompat
 import com.kajo.myoutube.browser.DomainGuard
-import com.kajo.myoutube.adblock.AdBlockEngine
+import com.kajo.myoutube.extensions.EmbeddedExtensionManager
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
@@ -98,8 +98,7 @@ class MainActivity : Activity() {
         setStatusBarDarkIcons(false)
         // Parse the large optional host list off the UI thread so the first frame is not blocked.
         Thread({
-            AdBlockEngine.loadFilterRules(assets)
-            AdBlockEngine.loadHaGeZiBlocklist(assets)
+            EmbeddedExtensionManager.initialize(assets)
         }, "mYouTube-AdBlockInit").apply {
             isDaemon = true
             start()
@@ -227,8 +226,8 @@ class MainActivity : Activity() {
                 // Only filter network subresources. Never block a page navigation,
                 // which keeps YouTube navigation and sign-in flows unaffected.
                 // AdBlock is mandatory for every request, including top-level ad redirects.
-                return if (AdBlockEngine.shouldBlock(request.url.toString())) {
-                    AdBlockEngine.emptyResponse()
+                return if (EmbeddedExtensionManager.shouldBlock(request.url.toString())) {
+                    EmbeddedExtensionManager.emptyResponse()
                 } else null
             }
 
@@ -252,7 +251,7 @@ class MainActivity : Activity() {
                 applySystemFontToWebPage(url)
                 applyDarkReaderToPage(url)
                 applyAdBlockCosmetics(url)
-                CommunityVideoTools.install(this@MainActivity, view, url)
+                EmbeddedExtensionManager.onPageFinished(this@MainActivity, view, url)
                 installPlaybackLifecycleHooks(url)
                 installBackgroundPlaybackCompatibility(url)
                 updatePipParamsFromVideo()
