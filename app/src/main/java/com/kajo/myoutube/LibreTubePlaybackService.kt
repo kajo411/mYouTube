@@ -7,7 +7,9 @@ import android.util.Log
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import okhttp3.OkHttpClient
@@ -29,6 +31,7 @@ class LibreTubePlaybackService : MediaSessionService() {
         const val EXTRA_TITLE = "video_title"
         const val EXTRA_ARTIST = "video_artist"
         private const val TAG = "mYouTubeNativePlayer"
+        private const val PLAYER_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:135.0) Gecko/20100101 Firefox/135.0"
     }
 
     private var player: ExoPlayer? = null
@@ -38,7 +41,21 @@ class LibreTubePlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         NewPipe.init(MYouTubeExtractorDownloader())
-        player = ExoPlayer.Builder(this).build()
+        val dataSourceFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(PLAYER_USER_AGENT)
+            .setAllowCrossProtocolRedirects(true)
+        val mediaSourceFactory = DefaultMediaSourceFactory(this)
+            .setDataSourceFactory(dataSourceFactory)
+        player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .build()
+            .also { exoPlayer ->
+                exoPlayer.addListener(object : androidx.media3.common.Player.Listener {
+                    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        Log.e(TAG, "Media3 playback failed: ${error.errorCodeName}", error)
+                    }
+                })
+            }
         mediaSession = MediaSession.Builder(this, player!!).build()
     }
 
@@ -58,10 +75,12 @@ class LibreTubePlaybackService : MediaSessionService() {
     private fun resolveAndPlay(url: String, pageTitle: String, pageArtist: String) {
         resolverExecutor.execute {
             try {
+                Log.i(TAG, "Resolving YouTube stream")
                 val info = StreamInfo.getInfo(url)
                 val muxed = info.videoStreams.maxByOrNull { it.height }
                 val mediaUrl = muxed?.content ?: info.hlsUrl ?: info.dashMpdUrl
-                    ?: throw IOException("No playable stream was returned")
+                    ?: throw IOException("No playable muxed, HLS, or DASH stream was returned")
+                Log.i(TAG, "Resolved stream: height=${muxed?.height ?: 0}, hls=${!info.hlsUrl.isNullOrBlank()}, dash=${!info.dashMpdUrl.isNullOrBlank()}")
                 val title = info.name.takeIf { it.isNotBlank() } ?: pageTitle
                 val artist = info.uploaderName.takeIf { it.isNotBlank() } ?: pageArtist
                 val item = MediaItem.Builder()
@@ -72,7 +91,7 @@ class LibreTubePlaybackService : MediaSessionService() {
                     it.setMediaItem(item)
                     it.prepare()
                     it.playWhenReady = true
-                }
+                } ?: throw IOException("Media3 player is not initialized")
             } catch (error: Exception) {
                 Log.e(TAG, "Stream extraction failed", error)
                 stopSelf()
