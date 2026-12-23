@@ -71,6 +71,7 @@ class MainActivity : Activity() {
         assets.open("darkreader.min.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
     }
     @Volatile private var videoIsPlaying = false
+    @Volatile private var nativePlaybackActive = false
     @Volatile private var activityInBackground = false
     private val statusBarHandler = Handler(Looper.getMainLooper())
     private val statusBarCheck = object : Runnable {
@@ -633,7 +634,7 @@ class MainActivity : Activity() {
     inner class PlaybackBridge {
         @JavascriptInterface fun onMetadata(title: String?, artist: String?, durationMs: Double) {
             runOnUiThread {
-                if (!settingsPrefs.getBoolean("background_playback", true)) return@runOnUiThread
+                if (nativePlaybackActive || !settingsPrefs.getBoolean("background_playback", true)) return@runOnUiThread
                 updateMediaSessionMetadata(
                     title?.takeIf { it.isNotBlank() } ?: "YouTube",
                     artist?.takeIf { it.isNotBlank() } ?: "mYouTube",
@@ -645,6 +646,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (videoUrl.isNullOrBlank() || !videoUrl.startsWith("https://")) return@runOnUiThread
                 startNativePlayback(videoUrl, title ?: "YouTube", artist ?: "YouTube")
+                return@runOnUiThread
                 if (!settingsPrefs.getBoolean("background_playback", true)) return@runOnUiThread
                 videoIsPlaying = true
                 startPlaybackKeepAlive()
@@ -657,6 +659,7 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface fun onPause() {
             runOnUiThread {
+                if (nativePlaybackActive) return@runOnUiThread
                 if (activityInBackground && settingsPrefs.getBoolean("background_playback", true)) {
                     startPlaybackKeepAlive()
                     webView.postDelayed({
@@ -678,6 +681,7 @@ class MainActivity : Activity() {
     }
 
     private fun startNativePlayback(videoUrl: String, title: String, artist: String) {
+        nativePlaybackActive = true
         webView.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.pause();})()", null)
         val serviceIntent = Intent(this, LibreTubePlaybackService::class.java)
             .setAction(LibreTubePlaybackService.ACTION_PLAY)

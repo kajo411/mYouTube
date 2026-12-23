@@ -3,14 +3,14 @@ package com.kajo.myoutube
 import android.content.ComponentName
 import android.os.Bundle
 import android.view.ViewGroup
-import androidx.appcompat.app.AppCompatActivity
+import android.app.Activity
 import androidx.core.content.ContextCompat
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.media3.ui.PlayerView
 import com.google.common.util.concurrent.ListenableFuture
 
-class NativePlayerActivity : AppCompatActivity() {
+class NativePlayerActivity : Activity() {
     private lateinit var playerView: PlayerView
     private var controllerFuture: ListenableFuture<MediaController>? = null
 
