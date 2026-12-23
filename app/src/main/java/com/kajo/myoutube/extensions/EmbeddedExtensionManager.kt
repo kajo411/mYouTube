@@ -38,6 +38,7 @@ object EmbeddedExtensionManager {
     private val engineLock = Any()
 
     @Volatile private var engine: AdblockEngine? = null
+    @Volatile private var currentPageUrl: String = ""
     @Volatile private var initializationStarted = false
 
     fun initialize(context: Context) {
@@ -133,8 +134,7 @@ object EmbeddedExtensionManager {
         val candidate = AdblockEngine.create()
         val loaded = runCatching {
             check(candidate.loadFilterList(rules)) { "Native filter engine rejected filter data" }
-            // Network and cosmetic rules work without optional scriptlet resources.
-            candidate.loadResources("[]")
+            // Network and CSS cosmetic rules work without optional redirect/scriptlet resources.
         }.onFailure {
             Log.e(TAG, "Could not load filter rules", it)
         }.isSuccess
@@ -155,12 +155,13 @@ object EmbeddedExtensionManager {
         if (request.isForMainFrame) return null
         if (engine == null) return null
         val requestUrl = request.url.toString()
-        val sourceUrl = request.requestHeaders["Referer"]?.takeIf { it.isNotBlank() }
-            ?: requestUrl
-        val requestType = RequestTypeMapper.from(
-            request.url,
-            request.requestHeaders["Accept"]
-        )
+        val sourceUrl = request.requestHeaders.entries
+            .firstOrNull { it.key.equals("Referer", ignoreCase = true) }
+            ?.value?.takeIf { it.isNotBlank() }
+            ?: currentPageUrl.ifBlank { requestUrl }
+        val acceptHeader = request.requestHeaders.entries
+            .firstOrNull { it.key.equals("Accept", ignoreCase = true) }?.value
+        val requestType = RequestTypeMapper.from(request.url, acceptHeader)
 
         val blocked = synchronized(engineLock) {
             engine?.checkNetworkRequest(requestUrl, sourceUrl, requestType)?.matched ?: false
@@ -175,6 +176,7 @@ object EmbeddedExtensionManager {
     }
 
     fun onPageStarted(webView: WebView, url: String) {
+        currentPageUrl = url
         val cosmetic = synchronized(engineLock) {
             engine?.cosmeticResources(url)
         } ?: return
