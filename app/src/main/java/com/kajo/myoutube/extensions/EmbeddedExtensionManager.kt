@@ -85,7 +85,7 @@ object EmbeddedExtensionManager {
 
     private fun readCachedRules(cacheDir: File): String =
         subscriptions.keys.map { File(cacheDir, it) }
-            .filter { it.isFile && it.length() in 1..MAX_FILTER_BYTES.toLong() }
+            .filter { it.isFile && it.length() in 1L..MAX_FILTER_BYTES.toLong() }
             .mapNotNull { file -> runCatching { file.readText(Charsets.UTF_8) }.getOrNull() }
             .filter { it.isNotBlank() }
             .joinToString("\n")
