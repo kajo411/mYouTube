@@ -53,7 +53,7 @@ object EmbeddedExtensionManager {
                 val cacheDir = File(appContext.filesDir, "adblock").apply { mkdirs() }
                 val cachedRules = readCachedRules(cacheDir)
                 if (cachedRules.isNotBlank()) {
-                    buildAndPublish(cachedRules)
+                    buildAndPublish(appContext, cachedRules)
                 }
 
                 val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -66,7 +66,7 @@ object EmbeddedExtensionManager {
                 ) {
                     val refreshed = downloadSubscriptions(cacheDir)
                     if (refreshed.isNotBlank()) {
-                        buildAndPublish(refreshed)
+                        buildAndPublish(appContext, refreshed)
                         val completeAfterRefresh = subscriptions.keys.all { name ->
                             File(cacheDir, name).let { it.isFile && it.length() > 0L }
                         }
@@ -130,7 +130,7 @@ object EmbeddedExtensionManager {
         return readCachedRules(cacheDir)
     }
 
-    private fun buildAndPublish(rules: String) {
+    private fun buildAndPublish(appContext: Context, rules: String) {
         val candidate = AdblockEngine.create()
         val loaded = runCatching {
             check(candidate.loadFilterList(rules)) { "Native filter engine rejected filter data" }
