@@ -242,6 +242,7 @@ class MainActivity : Activity() {
                 applySystemFontToWebPage(url)
                 applyDarkReaderToPage(url)
                 EmbeddedExtensionManager.onPageStarted(view, url)
+                if (BuildConfig.DEBUG) installAdDiagnostics(url)
                 applyAdBlockCosmetics(url)
                 EmbeddedExtensionManager.onPageFinished(this@MainActivity, view, url)
                 installPlaybackLifecycleHooks(url)
@@ -282,7 +283,7 @@ class MainActivity : Activity() {
         // Keep the WebView's pre-render surface AMOLED black, regardless of system light mode.
         webView.setBackgroundColor(Color.BLACK)
         webView.visibility = View.INVISIBLE
-        WebView.setWebContentsDebuggingEnabled(false)
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         webView.setInitialScale(0)
         webView.settings.userAgentString = webView.settings.userAgentString
     }
@@ -321,6 +322,39 @@ class MainActivity : Activity() {
      * Applies lightweight cosmetic filters to YouTube placements. Network rules are
      * handled separately by AdBlockEngine; stream-delivered ads cannot be guaranteed.
      */
+    /** Test-build-only DOM inspector. It reports player/ad markers without changing page elements. */
+    private fun installAdDiagnostics(url: String) {
+        val host = Uri.parse(url).host.orEmpty().lowercase()
+        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
+        val script = """
+            (function(){
+              try {
+                if(window.__myoutubeAdInspectorInstalled)return;
+                window.__myoutubeAdInspectorInstalled=true;
+                var id='myoutube-ad-inspector';
+                function snapshot(){
+                  var v=document.querySelector('video');
+                  var markers=Array.from(document.querySelectorAll('.ad-showing,.ytp-ad-showing,.ytp-ad-interrupting,.ytp-ad-player-overlay,.ytp-ad-module,.ytm-ad-module,[class*="ad-showing"]')).slice(0,8).map(function(e){return {tag:e.tagName,id:e.id||'',className:typeof e.className==='string'?e.className:'',role:e.getAttribute('role'),aria:e.getAttribute('aria-label'),text:(e.innerText||e.textContent||'').trim().slice(0,120)};});
+                  var chain=[],n=v;
+                  for(var i=0;n&&i<6;i++,n=n.parentElement)chain.push({tag:n.tagName,id:n.id||'',className:typeof n.className==='string'?n.className:'',role:n.getAttribute('role'),aria:n.getAttribute('aria-label')});
+                  var r=window.ytInitialPlayerResponse||{},pa=r.playerAds||[],ap=r.adPlacements||[];
+                  var texts=Array.from(document.querySelectorAll('.ytp-ad-text,.ytp-ad-preview-text,.ytp-ad-skip-button,.ytm-ad-text')).slice(0,6).map(function(e){return (e.innerText||e.textContent||'').trim().slice(0,80)});
+                  var ad=markers.some(function(x){return /ad-showing|ad-interrupting|ytp-ad/i.test(x.className)})||pa.length>0||ap.length>0||texts.length>0;
+                  return {time:new Date().toISOString(),title:document.title,isAd:ad,video:v?{src:(v.currentSrc||v.src||'').slice(0,180),paused:v.paused,currentTime:Math.round(v.currentTime),duration:isFinite(v.duration)?Math.round(v.duration):null,width:v.videoWidth,height:v.videoHeight,muted:v.muted}:null,playerAds:pa.length,adPlacements:ap.length,adText:texts,markers:markers,videoAncestors:chain};
+                }
+                function render(){
+                  var d=snapshot(),p=document.getElementById(id);
+                  if(!p){p=document.createElement('pre');p.id=id;p.style.cssText='position:fixed;z-index:2147483647;top:6px;left:6px;right:6px;max-height:48vh;overflow:auto;margin:0;padding:8px;background:rgba(0,0,0,.94);color:#b8ffb8;border:1px solid #55aa55;border-radius:6px;font:10px/1.3 monospace;white-space:pre-wrap;pointer-events:none;';(document.body||document.documentElement).appendChild(p);}
+                  p.textContent=(d.isAd?'AD STATE DETECTED':'AD INSPECTOR — waiting for ad')+'\\n'+JSON.stringify(d,null,1).slice(0,5500);
+                }
+                render();window.__myoutubeAdInspectorTimer=setInterval(render,700);
+                if(window.MutationObserver&&document.documentElement){window.__myoutubeAdInspectorObserver=new MutationObserver(render);window.__myoutubeAdInspectorObserver.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','id','aria-label']});}
+              }catch(e){console.warn('mYouTube ad inspector failed',e);}
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script, null)
+    }
+
     private fun applyAdBlockCosmetics(url: String) {
         val host = Uri.parse(url).host.orEmpty().lowercase()
         if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
