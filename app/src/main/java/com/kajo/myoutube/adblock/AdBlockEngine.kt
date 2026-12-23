@@ -82,12 +82,16 @@ object AdBlockEngine {
     fun loadFilterRules(assets: AssetManager) {
         runCatching {
             val parsed = ArrayList<NetworkRule>(256)
-            assets.open("myoutube-filters.txt").bufferedReader().useLines { lines ->
-                lines.forEach { raw ->
-                    parseRule(raw)?.let(parsed::add)
+            // Load the bundled rules plus maintained EasyList/EasyPrivacy network rules.
+            // Unsupported cosmetic/regex syntax is ignored safely by parseRule().
+            listOf("myoutube-filters.txt", "easylist.txt", "easyprivacy.txt").forEach { file ->
+                runCatching {
+                    assets.open(file).bufferedReader().useLines { lines ->
+                        lines.forEach { raw -> parseRule(raw)?.let(parsed::add) }
+                    }
                 }
             }
-            networkRules = parsed
+            networkRules = parsed.distinct()
         }
     }
 
@@ -100,17 +104,97 @@ object AdBlockEngine {
         val exception = line.startsWith("@@")
         if (exception) line = line.removePrefix("@@")
 
+        // ABP options (for example $script,third-party) do not change the URL
+        // matcher used by WebView, so discard the option suffix before parsing.
+        line = line.substringBefore('
+
+        return null
+    }
+
+    fun loadHaGeZiBlocklist(assets: AssetManager) {
+        runCatching {
+            val parsed = HashSet<String>(180_000)
+            assets.open("hagezi-pro-domains.txt").bufferedReader().useLines { lines ->
+                lines.forEach { raw ->
+                    val domain = raw.trim().lowercase()
+                    if (
+                        domain.isNotEmpty() &&
+                        validDomain.matches(domain) &&
+                        !domain.startsWith('.') &&
+                        !domain.endsWith('.') &&
+                        !domain.contains("..") &&
+                        !isProtectedHost(domain)
+                    ) {
+                        parsed.add(domain)
+                    }
+                }
+            }
+            if (parsed.size >= 10_000) hageziHosts = parsed
+        }
+    }
+
+    fun shouldBlock(url: String): Boolean {
+        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return false
+        val scheme = uri.scheme?.lowercase() ?: return false
+        if (scheme != "http" && scheme != "https") return false
+        val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
+
+        val path = uri.encodedPath.orEmpty().ifEmpty { "/" }
+        val isYoutubeOrGoogle = host == "youtube.com" || host.endsWith(".youtube.com") ||
+            host == "google.com" || host.endsWith(".google.com")
+        val isFirstPartyAdEndpoint = isYoutubeOrGoogle && blockedPathMarkers.any {
+            path.lowercase().contains(it)
+        }
+
+        // Protect playback, thumbnails, authentication, and other first-party resources.
+        // Only the narrow, explicit ad endpoints above may be blocked on these hosts.
+        if (isProtectedHost(host) && !isFirstPartyAdEndpoint) return false
+
+        val rules = networkRules
+        if (rules.any { it.exception && it.matches(host, path, url) }) return false
+        if (rules.any { !it.exception && it.matches(host, path, url) }) return true
+
+        if (!isProtectedHost(host) &&
+            (blockedHosts.any { host == it || host.endsWith(".$it") } || isInHaGeZiList(host))
+        ) return true
+
+        return isFirstPartyAdEndpoint
+    }
+
+    private fun isInHaGeZiList(host: String): Boolean {
+        var candidate = host
+        while (candidate.isNotEmpty()) {
+            if (hageziHosts.contains(candidate)) return true
+            val dot = candidate.indexOf('.')
+            if (dot < 0) break
+            candidate = candidate.substring(dot + 1)
+        }
+        return false
+    }
+
+    private fun isProtectedHost(host: String): Boolean =
+        protectedHosts.any { host == it || host.endsWith(".$it") }
+
+    fun emptyResponse(): WebResourceResponse = WebResourceResponse(
+        "text/plain", "utf-8", 204, "No Content", emptyMap(),
+        ByteArrayInputStream(ByteArray(0))
+    )
+}
+)
+
         if (line.startsWith("||")) {
             val body = line.removePrefix("||")
             val slash = body.indexOf('/')
-            val domainPart = if (slash >= 0) body.substring(0, slash) else body.removeSuffix("^")
+            val domainPart = if (slash >= 0) body.substring(0, slash) else body
             val domain = domainPart.removeSuffix("^").lowercase()
             if (!validDomain.matches(domain) || domain.startsWith(".") ||
                 domain.endsWith(".") || domain.contains("..")
             ) return null
 
-            val path = if (slash >= 0) body.substring(slash).substringBefore('^') else null
-            return NetworkRule(domain, path?.takeIf { it.isNotEmpty() }, null, exception)
+            val path = if (slash >= 0) {
+                body.substring(slash).substringBefore('^').takeIf { it.isNotEmpty() }
+            } else null
+            return NetworkRule(domain, path, null, exception)
         }
 
         if (line.startsWith("|https://") || line.startsWith("|http://")) {
