@@ -6,12 +6,8 @@ import android.webkit.WebResourceResponse
 import java.io.ByteArrayInputStream
 
 /**
- * Lightweight, declarative WebView filter engine.
- *
- * Supports a safe subset of Adblock Plus network syntax: domain-anchored rules
- * (||host^ and ||host/path), URL-prefix rules, and @@ exceptions. Cosmetic
- * selectors are injected by MainActivity because WebView does not expose the
- * Chrome extension APIs used by the official uBlock Origin Lite extension.
+ * Lightweight WebView network filter supporting a safe subset of ABP syntax.
+ * Unsupported rules are ignored rather than interpreted broadly.
  */
 object AdBlockEngine {
     private data class NetworkRule(
@@ -28,23 +24,13 @@ object AdBlockEngine {
         }
     }
 
-    @Volatile
-    private var hageziHosts: Set<String> = emptySet()
-
-    @Volatile
-    private var networkRules: List<NetworkRule> = emptyList()
+    @Volatile private var hageziHosts: Set<String> = emptySet()
+    @Volatile private var networkRules: List<NetworkRule> = emptyList()
 
     private val protectedHosts = setOf(
-        "youtube.com",
-        "youtube-nocookie.com",
-        "googlevideo.com",
-        "ytimg.com",
-        "ggpht.com",
-        "youtubei.googleapis.com",
-        "youtube.googleapis.com",
-        "accounts.google.com",
-        "gstatic.com",
-        "googleusercontent.com"
+        "youtube.com", "youtube-nocookie.com", "googlevideo.com", "ytimg.com",
+        "ggpht.com", "youtubei.googleapis.com", "youtube.googleapis.com",
+        "accounts.google.com", "gstatic.com", "googleusercontent.com"
     )
 
     private val blockedHosts = setOf(
@@ -68,22 +54,14 @@ object AdBlockEngine {
     )
 
     private val validDomain = Regex("^[a-z0-9.-]{1,253}$")
-
-    // Narrow first-party ad endpoints only. Do not match player, manifest, or media URLs.
     private val blockedPathMarkers = listOf(
         "/pagead/ads", "/pagead/lvz", "/api/stats/ads", "/get_midroll_info",
         "/ptracking", "/pagead/gen_204"
     )
 
-    /**
-     * Reads a compact ABP-style ruleset from app assets. Unsupported syntax is
-     * ignored deliberately instead of being interpreted too broadly.
-     */
     fun loadFilterRules(assets: AssetManager) {
         runCatching {
             val parsed = ArrayList<NetworkRule>(256)
-            // Load the bundled rules plus maintained EasyList/EasyPrivacy network rules.
-            // Unsupported cosmetic/regex syntax is ignored safely by parseRule().
             listOf("myoutube-filters.txt", "easylist.txt", "easyprivacy.txt").forEach { file ->
                 runCatching {
                     assets.open(file).bufferedReader().useLines { lines ->
@@ -104,83 +82,9 @@ object AdBlockEngine {
         val exception = line.startsWith("@@")
         if (exception) line = line.removePrefix("@@")
 
-        // ABP options (for example $script,third-party) do not change the URL
-        // matcher used by WebView, so discard the option suffix before parsing.
-        line = line.substringBefore('
-
-        return null
-    }
-
-    fun loadHaGeZiBlocklist(assets: AssetManager) {
-        runCatching {
-            val parsed = HashSet<String>(180_000)
-            assets.open("hagezi-pro-domains.txt").bufferedReader().useLines { lines ->
-                lines.forEach { raw ->
-                    val domain = raw.trim().lowercase()
-                    if (
-                        domain.isNotEmpty() &&
-                        validDomain.matches(domain) &&
-                        !domain.startsWith('.') &&
-                        !domain.endsWith('.') &&
-                        !domain.contains("..") &&
-                        !isProtectedHost(domain)
-                    ) {
-                        parsed.add(domain)
-                    }
-                }
-            }
-            if (parsed.size >= 10_000) hageziHosts = parsed
-        }
-    }
-
-    fun shouldBlock(url: String): Boolean {
-        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return false
-        val scheme = uri.scheme?.lowercase() ?: return false
-        if (scheme != "http" && scheme != "https") return false
-        val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
-
-        val path = uri.encodedPath.orEmpty().ifEmpty { "/" }
-        val isYoutubeOrGoogle = host == "youtube.com" || host.endsWith(".youtube.com") ||
-            host == "google.com" || host.endsWith(".google.com")
-        val isFirstPartyAdEndpoint = isYoutubeOrGoogle && blockedPathMarkers.any {
-            path.lowercase().contains(it)
-        }
-
-        // Protect playback, thumbnails, authentication, and other first-party resources.
-        // Only the narrow, explicit ad endpoints above may be blocked on these hosts.
-        if (isProtectedHost(host) && !isFirstPartyAdEndpoint) return false
-
-        val rules = networkRules
-        if (rules.any { it.exception && it.matches(host, path, url) }) return false
-        if (rules.any { !it.exception && it.matches(host, path, url) }) return true
-
-        if (!isProtectedHost(host) &&
-            (blockedHosts.any { host == it || host.endsWith(".$it") } || isInHaGeZiList(host))
-        ) return true
-
-        return isFirstPartyAdEndpoint
-    }
-
-    private fun isInHaGeZiList(host: String): Boolean {
-        var candidate = host
-        while (candidate.isNotEmpty()) {
-            if (hageziHosts.contains(candidate)) return true
-            val dot = candidate.indexOf('.')
-            if (dot < 0) break
-            candidate = candidate.substring(dot + 1)
-        }
-        return false
-    }
-
-    private fun isProtectedHost(host: String): Boolean =
-        protectedHosts.any { host == it || host.endsWith(".$it") }
-
-    fun emptyResponse(): WebResourceResponse = WebResourceResponse(
-        "text/plain", "utf-8", 204, "No Content", emptyMap(),
-        ByteArrayInputStream(ByteArray(0))
-    )
-}
-)
+        // Strip ABP options such as $script,third-party before parsing the URL pattern.
+        line = line.substringBefore('$').trim()
+        if (line.isEmpty()) return null
 
         if (line.startsWith("||")) {
             val body = line.removePrefix("||")
@@ -202,7 +106,6 @@ object AdBlockEngine {
             if (prefix.any { it.isWhitespace() }) return null
             return NetworkRule(null, null, prefix, exception)
         }
-
         return null
     }
 
@@ -212,16 +115,10 @@ object AdBlockEngine {
             assets.open("hagezi-pro-domains.txt").bufferedReader().useLines { lines ->
                 lines.forEach { raw ->
                     val domain = raw.trim().lowercase()
-                    if (
-                        domain.isNotEmpty() &&
-                        validDomain.matches(domain) &&
-                        !domain.startsWith('.') &&
-                        !domain.endsWith('.') &&
-                        !domain.contains("..") &&
-                        !isProtectedHost(domain)
-                    ) {
-                        parsed.add(domain)
-                    }
+                    if (domain.isNotEmpty() && validDomain.matches(domain) &&
+                        !domain.startsWith('.') && !domain.endsWith('.') &&
+                        !domain.contains("..") && !isProtectedHost(domain)
+                    ) parsed.add(domain)
                 }
             }
             if (parsed.size >= 10_000) hageziHosts = parsed
@@ -233,16 +130,14 @@ object AdBlockEngine {
         val scheme = uri.scheme?.lowercase() ?: return false
         if (scheme != "http" && scheme != "https") return false
         val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
-
         val path = uri.encodedPath.orEmpty().ifEmpty { "/" }
+
         val isYoutubeOrGoogle = host == "youtube.com" || host.endsWith(".youtube.com") ||
             host == "google.com" || host.endsWith(".google.com")
-        val isFirstPartyAdEndpoint = isYoutubeOrGoogle && blockedPathMarkers.any {
-            path.lowercase().contains(it)
-        }
+        val isFirstPartyAdEndpoint = isYoutubeOrGoogle &&
+            blockedPathMarkers.any { path.lowercase().contains(it) }
 
-        // Protect playback, thumbnails, authentication, and other first-party resources.
-        // Only the narrow, explicit ad endpoints above may be blocked on these hosts.
+        // Preserve YouTube playback/media, thumbnails, sign-in, and Google resources.
         if (isProtectedHost(host) && !isFirstPartyAdEndpoint) return false
 
         val rules = networkRules
@@ -252,7 +147,6 @@ object AdBlockEngine {
         if (!isProtectedHost(host) &&
             (blockedHosts.any { host == it || host.endsWith(".$it") } || isInHaGeZiList(host))
         ) return true
-
         return isFirstPartyAdEndpoint
     }
 
