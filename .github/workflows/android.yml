@@ -68,7 +68,7 @@ jobs:
         id: version
         shell: bash
         run: |
-          VERSION="2.01 rev 6"
+          VERSION="2.01 rev 7"
           TAG_VERSION="${VERSION// /-}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag_version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
@@ -169,10 +169,10 @@ jobs:
           generate_release_notes: false
           body: |
             ## Changes
-            - Remove unused legacy components and dependencies.
+            - Keep YouTube surfaces consistently black across browsing and watch pages.
 
             ## Fixes
-            - Reduce unnecessary WebView ad-skip scanning while preserving playback features.
+            - Force AMOLED-black page surfaces while keeping native video-player controls intact.
 
             **Installation:** If an earlier mYouTube test build is installed, uninstall it before installing this APK. Test builds may use different signing certificates, so Android may reject an in-place update.
           files: ${{ steps.name_apk.outputs.apk_path }}
