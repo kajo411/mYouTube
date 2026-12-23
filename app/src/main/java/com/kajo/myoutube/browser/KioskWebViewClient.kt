@@ -4,7 +4,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import com.kajo.myoutube.adblock.AdBlockEngine
+import com.kajo.myoutube.adblock.BraveAdBlock
+import java.io.ByteArrayInputStream
 
 class KioskWebViewClient(
     private val onExternalSignIn: (android.net.Uri) -> Unit
@@ -13,8 +14,17 @@ class KioskWebViewClient(
         view: WebView,
         request: WebResourceRequest
     ): WebResourceResponse? {
-        return if (AdBlockEngine.shouldBlock(request.url.toString())) {
-            AdBlockEngine.emptyResponse()
+        val pageUrl = view.url ?: request.url.toString()
+        val accept = if (request.isForMainFrame) "document" else request.requestHeaders["Accept"]
+        return if (BraveAdBlock.shouldBlock(request.url.toString(), pageUrl, accept)) {
+            WebResourceResponse(
+                "text/plain",
+                "utf-8",
+                204,
+                "No Content",
+                emptyMap(),
+                ByteArrayInputStream(ByteArray(0))
+            )
         } else null
     }
 }
