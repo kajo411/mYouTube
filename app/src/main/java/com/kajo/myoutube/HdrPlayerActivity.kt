@@ -120,8 +120,12 @@ class HdrPlayerActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, dp(92)
         ))
         root.addView(Button(this).apply {
-            text = "Back to YouTube"
-            setOnClickListener { finish() }
+            text = "Open mYouTube"
+            setOnClickListener {
+                startActivity(Intent(this@HdrPlayerActivity, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                })
+            }
         })
         setContentView(root)
     }
@@ -151,6 +155,34 @@ class HdrPlayerActivity : Activity() {
 
     private fun yesNo(value: Boolean) = if (value) "supported" else "not detected"
 
+    private fun inspectVideoTracks(tracks: Tracks) {
+        for (group in tracks.groups) {
+            if (group.type != C.TRACK_TYPE_VIDEO || group.length == 0) continue
+
+            val selectedIndex = (0 until group.length).firstOrNull { group.isTrackSelected(it) }
+            val supportedIndex = (0 until group.length).firstOrNull { group.isTrackSupported(it) }
+            val index = selectedIndex ?: supportedIndex ?: 0
+            val format = group.getTrackFormat(index)
+            val transfer = format.colorInfo?.colorTransfer
+            val hdr = when {
+                format.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> "Dolby Vision"
+                transfer == C.COLOR_TRANSFER_ST2084 -> "HDR10 / PQ"
+                transfer == C.COLOR_TRANSFER_HLG -> "HLG"
+                transfer == C.COLOR_TRANSFER_SDR -> "SDR"
+                else -> "HDR metadata unavailable"
+            }
+            val selection = when {
+                selectedIndex != null -> "selected"
+                supportedIndex != null -> "supported, not selected"
+                else -> "unsupported by this decoder"
+            }
+            val codec = format.codecs ?: format.sampleMimeType ?: "unknown codec"
+            status.text = "Video track: $hdr · ${format.width}×${format.height} · $codec · $selection"
+            return
+        }
+        status.text = "Playback is active, but no video track metadata is exposed by the player."
+    }
+
     private fun playUrl(raw: String) {
         val uri = runCatching { Uri.parse(raw.trim()) }.getOrNull()
         if (uri == null || uri.scheme !in setOf("http", "https") || uri.host.isNullOrBlank()) {
@@ -162,25 +194,19 @@ class HdrPlayerActivity : Activity() {
             playerView.player = it
             it.addListener(object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (playbackState == Player.STATE_BUFFERING) status.text = "Buffering…"
-                    if (playbackState == Player.STATE_READY) status.text = "Playing. Checking video format…"
-                    if (playbackState == Player.STATE_ENDED) status.text = "Playback finished."
+                    when (playbackState) {
+                        Player.STATE_BUFFERING -> status.text = "Buffering…"
+                        Player.STATE_READY -> {
+                            if (it.isPlaying) status.text = "Playing. Reading selected video track…"
+                            inspectVideoTracks(it.currentTracks)
+                        }
+                        Player.STATE_ENDED -> status.text = "Playback finished."
+                        Player.STATE_IDLE -> status.text = "Player idle."
+                    }
                 }
 
                 override fun onTracksChanged(tracks: Tracks) {
-                    for (group in tracks.groups) {
-                        if (group.type == C.TRACK_TYPE_VIDEO && group.length > 0) {
-                            val format = group.getTrackFormat(0)
-                            val hdr = when {
-                                format.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> "Dolby Vision"
-                                format.colorInfo?.colorTransfer == C.COLOR_TRANSFER_ST2084 -> "HDR10 / PQ"
-                                format.colorInfo?.colorTransfer == C.COLOR_TRANSFER_HLG -> "HLG"
-                                else -> "SDR or HDR metadata unavailable"
-                            }
-                            status.text = "Video: $hdr · ${format.width}×${format.height} · ${format.codecs.orEmpty()}"
-                            return
-                        }
-                    }
+                    inspectVideoTracks(tracks)
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
