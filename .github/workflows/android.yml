@@ -28,6 +28,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.6.1"
+      - name: Verify isolated Brave extension wiring
+        run: |
+          grep -q 'android:process=":adblock"' app/src/main/AndroidManifest.xml
+          grep -q 'aidl = true' app/build.gradle.kts
+          grep -q 'class BraveAdBlockService' app/src/main/java/com/kajo/myoutube/extensions/adblock/BraveAdBlockService.kt
+          grep -q 'class IBraveAdBlockService' app/src/main/aidl/com/kajo/myoutube/extensions/adblock/IBraveAdBlockService.aidl
+          test ! -f app/src/main/java/com/kajo/myoutube/adblock/AdBlockEngine.kt
       - name: Set up Node.js for Dark Reader
         uses: actions/setup-node@v4
         with:
