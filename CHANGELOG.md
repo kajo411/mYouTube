@@ -3,11 +3,11 @@
 ## Latest
 
 ### Changes
-- Added SponsorBlock and DeArrow integration.
+- Added an in-player playback speed selector from 0.5× to 2×.
 
 ### Fixes
-- Improved WebView startup initialization.
-- Refined ad filtering to avoid interfering with normal video playback.
+- Reduced ad-filter overhead on video and audio stream requests.
+- Preserved the selected playback speed when the player reloads the video element.
 
 ## Changelog format
 
