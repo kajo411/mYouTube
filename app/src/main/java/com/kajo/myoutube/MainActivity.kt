@@ -242,7 +242,7 @@ class MainActivity : Activity() {
                 applySystemFontToWebPage(url)
                 applyDarkReaderToPage(url)
                 EmbeddedExtensionManager.onPageStarted(view, url)
-                if (BuildConfig.DEBUG) installAdDiagnostics(url)
+                if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) installAdDiagnostics(url)
                 applyAdBlockCosmetics(url)
                 EmbeddedExtensionManager.onPageFinished(this@MainActivity, view, url)
                 installPlaybackLifecycleHooks(url)
@@ -283,7 +283,7 @@ class MainActivity : Activity() {
         // Keep the WebView's pre-render surface AMOLED black, regardless of system light mode.
         webView.setBackgroundColor(Color.BLACK)
         webView.visibility = View.INVISIBLE
-        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+        WebView.setWebContentsDebuggingEnabled((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)
         webView.setInitialScale(0)
         webView.settings.userAgentString = webView.settings.userAgentString
     }
