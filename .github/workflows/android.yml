@@ -33,7 +33,7 @@ jobs:
           grep -q 'android:process=":adblock"' app/src/main/AndroidManifest.xml
           grep -q 'aidl = true' app/build.gradle.kts
           grep -q 'class BraveAdBlockService' app/src/main/java/com/kajo/myoutube/extensions/adblock/BraveAdBlockService.kt
-          grep -q 'class IBraveAdBlockService' app/src/main/aidl/com/kajo/myoutube/extensions/adblock/IBraveAdBlockService.aidl
+          grep -q 'interface IBraveAdBlockService' app/src/main/aidl/com/kajo/myoutube/extensions/adblock/IBraveAdBlockService.aidl
           grep -q 'brave-default-filters.txt' app/src/main/java/com/kajo/myoutube/extensions/adblock/BraveAdBlockService.kt
           test ! -f app/src/main/java/com/kajo/myoutube/adblock/AdBlockEngine.kt
       - name: Set up Node.js for Dark Reader
