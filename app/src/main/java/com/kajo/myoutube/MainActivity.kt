@@ -466,22 +466,25 @@ class MainActivity : Activity() {
             (function() {
               if (window.__myoutubePlaybackHooks) return;
               window.__myoutubePlaybackHooks = true;
+              function isMainPlaybackVideo(target) {
+                if (!target || target.tagName !== 'VIDEO' || !window.MyoutubePlayback) return false;
+                // Feed cards and Shorts shelves autoplay preview videos. Only hand off
+                // the actual player on a dedicated watch/Shorts page to native playback.
+                if (!/^\/(watch|shorts)(\/|$)/.test(location.pathname)) return false;
+                return !!target.closest('#movie_player, ytd-player, ytm-player');
+              }
               document.addEventListener('play', function(e) {
-                if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
+                if (isMainPlaybackVideo(e.target)) {
                   var title = document.querySelector('h1')?.textContent || document.title || 'YouTube';
                   var artist = document.querySelector('#owner-name a, ytm-slim-owner-renderer a, .ytp-title-link')?.textContent || 'YouTube';
                   window.MyoutubePlayback.onPlay(location.href, title, artist);
                 }
               }, true);
               document.addEventListener('pause', function(e) {
-                if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
-                  window.MyoutubePlayback.onPause();
-                }
+                if (isMainPlaybackVideo(e.target)) window.MyoutubePlayback.onPause();
               }, true);
               document.addEventListener('ended', function(e) {
-                if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
-                  window.MyoutubePlayback.onPause();
-                }
+                if (isMainPlaybackVideo(e.target)) window.MyoutubePlayback.onPause();
               }, true);
             })();
         """.trimIndent()
