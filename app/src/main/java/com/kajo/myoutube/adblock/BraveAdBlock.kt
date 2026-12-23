@@ -1,9 +1,6 @@
 package com.kajo.myoutube.adblock
 
 import android.content.res.AssetManager
-import android.net.Uri
-import android.webkit.WebView
-import org.json.JSONObject
 import org.mlm.adblock.AdblockEngine
 import org.mlm.adblock.RequestTypeMapper
 import java.util.concurrent.atomic.AtomicBoolean
@@ -53,34 +50,4 @@ object BraveAdBlock {
         return activeEngine.checkNetworkRequest(url, sourceUrl, requestType).matched
     }
 
-    /** Apply only cosmetic selectors and scriptlets produced by Brave's native engine. */
-    fun applyCosmetics(webView: WebView, pageUrl: String) {
-        val activeEngine = engine ?: return
-        val cosmetics = activeEngine.cosmeticResources(pageUrl) ?: return
-        val css = cosmetics.css()
-        val pageKey = JSONObject.quote(pageUrl)
-
-        if (css.isNotBlank()) {
-            val cssValue = JSONObject.quote(css)
-            val installCss = """
-                (function() {
-                  if (window.__braveNativeAdblockPage === $pageKey) return;
-                  window.__braveNativeAdblockPage = $pageKey;
-                  var id = 'brave-native-adblock-cosmetics';
-                  var style = document.getElementById(id);
-                  if (!style) {
-                    style = document.createElement('style');
-                    style.id = id;
-                    (document.head || document.documentElement).appendChild(style);
-                  }
-                  style.textContent = $cssValue;
-                })();
-            """.trimIndent()
-            webView.evaluateJavascript(installCss, null)
-        }
-
-        if (cosmetics.js.isNotBlank()) {
-            webView.evaluateJavascript(cosmetics.js, null)
-        }
-    }
 }
