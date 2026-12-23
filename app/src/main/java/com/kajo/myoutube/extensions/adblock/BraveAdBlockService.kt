@@ -15,19 +15,6 @@ import org.mlm.adblock.RequestTypeMapper
 class BraveAdBlockService : Service() {
     companion object {
         private const val TAG = "mYouTube-BraveEngine"
-        private val protectedHosts = setOf(
-            "youtube.com",
-            "youtube-nocookie.com",
-            "googlevideo.com",
-            "ytimg.com",
-            "ggpht.com",
-            "youtubei.googleapis.com",
-            "youtube.googleapis.com",
-            "accounts.google.com",
-            "gstatic.com",
-            "googleusercontent.com"
-        )
-        private val validDomain = Regex("^[a-z0-9.-]{1,253}$")
     }
 
     private val engineLock = Any()
@@ -53,7 +40,7 @@ class BraveAdBlockService : Service() {
                         requestUrl,
                         documentUrl.ifBlank { requestUrl },
                         requestType
-                    )?.matched == true
+                    ).matched
                 }
             }.onFailure {
                 Log.w(TAG, "Native request evaluation failed", it)
@@ -71,62 +58,30 @@ class BraveAdBlockService : Service() {
     }
 
     private fun createEngine(): AdblockEngine {
-        val rules = buildString {
-            appendAssetRules("easylist.txt")
-            appendAssetRules("easyprivacy.txt")
-            appendHaGeZiRules()
-        }
-        check(rules.isNotBlank()) { "No adblock filter rules were bundled" }
+        val filterText = assets.open("brave-default-filters.txt")
+            .bufferedReader(Charsets.UTF_8)
+            .use { it.readText() }
+        check(filterText.isNotBlank()) { "Brave default filter catalog is empty" }
 
         val candidate = AdblockEngine.create()
         try {
-            check(candidate.loadFilterList(rules)) {
-                "Brave adblock-rust rejected the bundled filter rules"
+            check(candidate.loadFilterList(filterText)) {
+                "Brave adblock-rust rejected the default filter catalog"
+            }
+
+            // The wrapper bundles Brave's scriptlet and redirect resources as an AAR asset.
+            runCatching {
+                assets.open("adblock/resources.json")
+                    .bufferedReader(Charsets.UTF_8)
+                    .use { it.readText() }
+            }.getOrNull()?.let { resources ->
+                runCatching { candidate.loadResources(resources) }
+                    .onFailure { Log.w(TAG, "Optional Brave resources could not be loaded", it) }
             }
             return candidate
         } catch (error: Throwable) {
             runCatching { candidate.close() }
             throw error
-        }
-    }
-
-    private fun StringBuilder.appendAssetRules(fileName: String) {
-        runCatching {
-            assets.open(fileName).bufferedReader(Charsets.UTF_8).useLines { lines ->
-                lines.forEach { line ->
-                    append(line)
-                    append('\n')
-                }
-            }
-        }.onFailure {
-            Log.w(TAG, "Optional filter asset $fileName could not be read", it)
-        }
-    }
-
-    private fun StringBuilder.appendHaGeZiRules() {
-        runCatching {
-            assets.open("hagezi-pro-domains.txt").bufferedReader(Charsets.UTF_8).useLines { lines ->
-                lines.forEach { raw ->
-                    val domain = raw.trim().lowercase()
-                    val isProtected = protectedHosts.any {
-                        domain == it || domain.endsWith(".$it")
-                    }
-                    if (
-                        domain.isNotEmpty() &&
-                        validDomain.matches(domain) &&
-                        !domain.startsWith(".") &&
-                        !domain.endsWith(".") &&
-                        !domain.contains("..") &&
-                        !isProtected
-                    ) {
-                        append("||")
-                        append(domain)
-                        append("^\n")
-                    }
-                }
-            }
-        }.onFailure {
-            Log.w(TAG, "Optional HaGeZi filter asset could not be read", it)
         }
     }
 
