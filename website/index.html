@@ -29,6 +29,11 @@ h1{font-size:clamp(34px,8vw,54px);letter-spacing:-.065em;line-height:1.02;margin
 .build-top{display:flex;justify-content:space-between;align-items:center;gap:12px}.build-title{font-size:15px;font-weight:800}.build-version{font-size:12px;color:#ff8790;margin-top:3px}
 .build-stage{font-size:12px;color:#aaa;margin:14px 0 9px}.track{height:8px;border-radius:99px;background:#292929;overflow:hidden}.fill{height:100%;width:0;background:linear-gradient(90deg,#ff2638,#ff7883);border-radius:99px}
 .meta{display:flex;justify-content:space-between;gap:10px;margin-top:8px;color:#999;font-size:11px}.foot{font-size:11px;color:#777;margin-top:11px}
+.mytmusic-download{border-color:#29483b;background:linear-gradient(120deg,#102019,#111);margin-top:-14px}
+.mytmusic-download .btn{background:#27966b}
+.mytmusic-download .release-summary b{color:#a2e5c3}
+.mytmusic-download .release-summary p{color:#9aa9a1}
+.mytmusic-download .btn.disabled{opacity:.45}
 .mytmusic-card{border:1px solid #293b36;background:linear-gradient(145deg,#101b18,#101010);border-radius:15px;padding:17px}
 .mytmusic-card .build-version{color:#8ed7b4}
 .mytmusic-card .fill{background:linear-gradient(90deg,#46c58d,#9be7bd)}
@@ -45,6 +50,10 @@ footer{margin-top:35px;display:flex;justify-content:space-between;gap:14px;flex-
 <section class="download">
 <div><h2 id="apk-title">Latest mYouTube APK</h2><p id="apk-meta">Finding the latest release…</p><div class="release-summary" id="summary" hidden><b id="release-kind"></b><p id="release-description"></p></div></div>
 <a class="btn disabled" id="download" href="#" aria-disabled="true">Preparing APK…</a>
+</section>
+<section class="download mytmusic-download" id="mytmusic-download">
+<div><h2 id="myt-apk-title">Latest mytMusic APK</h2><p id="myt-apk-meta">Finding the latest successful build…</p><div class="release-summary"><b>Native Android · Android 15+</b><p id="myt-apk-note">Test build. Download the ZIP and extract the APK inside.</p></div></div>
+<a class="btn myt-download-btn disabled" id="myt-apk-download" href="#" aria-disabled="true">Preparing APK…</a>
 </section>
 <section class="section"><div class="panel"><div class="note"><b class="install-title" data-i="installTitle">Before You Install This App</b><p data-i="installNote">You may encounter a warning or be unable to install the app because it is not distributed through the official Google Play Store. If prompted, select “Install without scanning” to continue. You may also need to temporarily disable Google Play Protect.</p><p class="install-important" data-i="installPleaseNote">Please note: You may need to sign in to your account again after installing the update. We understand this may be inconvenient, and we sincerely apologize for that.</p></div></div></section>
 <section class="section"><div class="label" data-i="live">Live activity</div>
@@ -121,6 +130,35 @@ const asset=release.assets.find(a=>a.name==='mYouTube.apk');$('download').href=a
 $('updated').textContent=t('refreshed')+' '+new Date().toLocaleTimeString();
 }catch(e){$('updated').textContent=t('unavailable')}
 }
+async function refreshMytMusicDownload(){
+const button=$('myt-apk-download'),meta=$('myt-apk-meta'),title=$('myt-apk-title');
+if(!button)return;
+try{
+const api='https://api.github.com/repos/kajo411/mytMusic';
+const response=await fetch(api+'/actions/runs?per_page=30',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
+if(!response.ok)throw new Error('GitHub API unavailable');
+const runs=(await response.json()).workflow_runs||[];
+const good=runs.filter(r=>r.name==='Android Build'&&r.head_branch==='main'&&r.event==='push'&&r.status==='completed'&&r.conclusion==='success').sort((a,b)=>b.run_number-a.run_number)[0];
+if(!good)throw new Error('No successful build');
+const artifactsResponse=await fetch(api+'/actions/runs/'+good.id+'/artifacts',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
+if(!artifactsResponse.ok)throw new Error('Artifact unavailable');
+const artifacts=(await artifactsResponse.json()).artifacts||[];
+const artifact=artifacts.find(a=>a.name==='mytMusic-release-apk'&&!a.expired);
+if(!artifact)throw new Error('No downloadable APK artifact');
+title.textContent='mytMusic · Build #'+good.run_number;
+meta.textContent='Latest successful build · '+new Date(good.updated_at||good.created_at).toLocaleString();
+button.href=artifact.archive_download_url;
+button.target='_blank';button.rel='noopener';
+button.classList.remove('disabled');button.removeAttribute('aria-disabled');
+button.textContent=lang==='id'?'Unduh APK ↓':'Download APK ↓';
+}catch(error){
+meta.textContent=lang==='id'?'APK build terbaru belum tersedia.':'Latest APK build is not available yet.';
+button.href='https://github.com/kajo411/mytMusic/actions';
+button.target='_blank';button.rel='noopener';
+button.classList.remove('disabled');button.removeAttribute('aria-disabled');
+button.textContent=lang==='id'?'Lihat build':'View builds';
+}
+}
 async function refreshMytMusic(){
 const box=$('mytmusic-build');if(!box)return;
 const api='https://api.github.com/repos/kajo411/mytMusic';
@@ -155,7 +193,7 @@ box.append(top,stageEl,track,meta,foot,link);
 }catch(error){const msg=document.createElement('div');msg.className='build-stage';msg.textContent='mytMusic build status temporarily unavailable.';box.append(msg)}
 }
 
-setLanguage();setInterval(refresh,30000);setInterval(refreshMytMusic,15000);
+setLanguage();refreshMytMusicDownload();setInterval(refresh,30000);setInterval(refreshMytMusic,15000);setInterval(refreshMytMusicDownload,60000);
 })();
 </script>
 </body></html>
