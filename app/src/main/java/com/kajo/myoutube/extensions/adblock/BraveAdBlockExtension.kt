@@ -16,6 +16,21 @@ import android.util.Log
 object BraveAdBlockExtension {
     private const val TAG = "mYouTube-BraveExtension"
 
+    // YouTube's signed media segments and playback configuration must never be
+    // blocked by generic filter lists. Keep this allowlist narrow so normal
+    // Brave ad/tracker filtering remains active for other destinations.
+    private val playbackHosts = setOf(
+        "googlevideo.com",
+        "youtubei.googleapis.com",
+        "youtube.googleapis.com"
+    )
+
+    private fun isPlaybackHost(url: String): Boolean {
+        val host = runCatching { android.net.Uri.parse(url).host?.lowercase() }.getOrNull()
+            ?: return false
+        return playbackHosts.any { host == it || host.endsWith(".$it") }
+    }
+
     @Volatile private var remote: IBraveAdBlockService? = null
     @Volatile private var isBound = false
     @Volatile private var currentDocumentUrl = ""
@@ -63,6 +78,7 @@ object BraveAdBlockExtension {
     }
 
     fun shouldBlock(requestUrl: String, referer: String, acceptHeader: String): Boolean {
+        if (isPlaybackHost(requestUrl)) return false
         val service = remote ?: return false
         val documentUrl = referer.ifBlank { currentDocumentUrl.ifBlank { requestUrl } }
         return runCatching {
