@@ -31,6 +31,27 @@ object BraveAdBlockExtension {
         return playbackHosts.any { host == it || host.endsWith(".$it") }
     }
 
+    // Avoid synchronous Binder/filter-engine work for actual media segments and manifests.
+    // YouTube's playback hosts are separately allowlisted; this fast path also covers
+    // streaming MIME types and common HLS/DASH segment URLs on alternate media hosts.
+    private fun isStreamingRequest(url: String, acceptHeader: String): Boolean {
+        val accept = acceptHeader.lowercase()
+        if (listOf(
+                "video/", "audio/", "application/vnd.apple.mpegurl",
+                "application/x-mpegurl", "application/dash+xml"
+            ).any { accept.contains(it) }
+        ) return true
+
+        val path = runCatching { android.net.Uri.parse(url).path.orEmpty().lowercase() }
+            .getOrDefault("")
+        return path.contains("/videoplayback") ||
+            path.contains("/api/manifest/") ||
+            path.endsWith(".m3u8") ||
+            path.endsWith(".mpd") ||
+            path.endsWith(".m4s") ||
+            path.endsWith(".ts")
+    }
+
     @Volatile private var remote: IBraveAdBlockService? = null
     @Volatile private var isBound = false
     @Volatile private var currentDocumentUrl = ""
@@ -78,7 +99,7 @@ object BraveAdBlockExtension {
     }
 
     fun shouldBlock(requestUrl: String, referer: String, acceptHeader: String): Boolean {
-        if (isPlaybackHost(requestUrl)) return false
+        if (isPlaybackHost(requestUrl) || isStreamingRequest(requestUrl, acceptHeader)) return false
         val service = remote ?: return false
         val documentUrl = referer.ifBlank { currentDocumentUrl.ifBlank { requestUrl } }
         return runCatching {
