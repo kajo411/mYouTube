@@ -116,3 +116,14 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Release type:** New feature; base version advances from 2.00 rev 8 to 2.01.
 - **Device test:** Pending user testing.
 - **CI / APK:** Pending.
+
+
+## 2026-12-23 — In-player ad handling revision
+
+### Planned build — mYouTube 2.01 rev 1
+- **Base:** 93ae4483e2ca0dc95b88cb1d5a19996609e710e6
+- **Finding:** Emulator testing of 2.01 RC surfaced a Haagen-Dazs in-player ad during a The Weeknd video. Testing was stopped immediately after the first ad, as requested.
+- **Fix:** Detect YouTube's explicit active-ad player state more frequently, keep skip-button handling scoped to ad controls, attempt a guarded seek, and mute/hide the ad surface while an unavoidable ad is active. Restore the previous audio state after normal playback resumes.
+- **Version:** 2.01 rev 1 (bug-fix revision).
+- **Device test:** Pending user testing; no second emulator run started.
+- **CI / APK:** Pending.

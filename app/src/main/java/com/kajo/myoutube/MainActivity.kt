@@ -351,6 +351,10 @@ class MainActivity : Activity() {
                 'ytm-companion-ad-renderer', 'ytm-ad', 'ytm-promoted-video-renderer',
                 'ytm-promoted-sparkles-text-search-renderer'
               ].join(',') + '{display:none!important;visibility:hidden!important;max-height:0!important;min-height:0!important}';
+               // Hide the video surface while YouTube explicitly reports an active ad.
+               css += '.html5-video-player.ad-showing .html5-video-container,' +
+                 '.html5-video-player.ad-interrupting .html5-video-container{' +
+                 'opacity:0!important;visibility:hidden!important}';
 
               function installStyle() {
                 var root = document.head || document.documentElement;
@@ -373,6 +377,29 @@ class MainActivity : Activity() {
                   player.classList.contains('ad-showing') ||
                   player.classList.contains('ad-interrupting')
                 ));
+                var video = player && player.querySelector('video');
+                if (adActive && video) {
+                  if (!video.dataset.myoutubeAdMuteState) {
+                    video.dataset.myoutubeAdMuteState = video.muted ? 'muted' : 'unmuted';
+                    video.dataset.myoutubeAdVolume = String(video.volume);
+                  }
+                  // Mute unavoidable in-stream ads and attempt a guarded seek to their end.
+                  video.muted = true;
+                  video.volume = 0;
+                  try {
+                    if (Number.isFinite(video.duration) && video.duration > 0 &&
+                        video.currentTime < video.duration - 0.25) {
+                      video.currentTime = Math.max(0, video.duration - 0.1);
+                    }
+                  } catch (_) {}
+                } else if (video && video.dataset.myoutubeAdMuteState) {
+                  video.muted = video.dataset.myoutubeAdMuteState === 'muted';
+                  var previousVolume = Number(video.dataset.myoutubeAdVolume);
+                  if (Number.isFinite(previousVolume)) video.volume = previousVolume;
+                  delete video.dataset.myoutubeAdMuteState;
+                  delete video.dataset.myoutubeAdVolume;
+                }
+
                 var selectors = [
                   '.ytp-ad-skip-button-slot button',
                   '.ytp-ad-skip-button-slot [role="button"]',
@@ -411,7 +438,7 @@ class MainActivity : Activity() {
               installStyle();
               trySkipAd();
               if (!window.__myoutubeAdSkipTimer) {
-                window.__myoutubeAdSkipTimer = window.setInterval(trySkipAd, 650);
+                window.__myoutubeAdSkipTimer = window.setInterval(trySkipAd, 300);
               }
               if (!window.__myoutubeAdBlockObserver && document.documentElement) {
                 window.__myoutubeAdBlockObserver = new MutationObserver(function() {
