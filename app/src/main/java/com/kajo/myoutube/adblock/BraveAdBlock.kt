@@ -1,6 +1,7 @@
 package com.kajo.myoutube.adblock
 
 import android.content.res.AssetManager
+import android.net.Uri
 import org.mlm.adblock.AdblockEngine
 import org.mlm.adblock.RequestTypeMapper
 import java.util.concurrent.atomic.AtomicBoolean
@@ -49,5 +50,4 @@ object BraveAdBlock {
         val requestType = RequestTypeMapper.from(uri, acceptHeader)
         return activeEngine.checkNetworkRequest(url, sourceUrl, requestType).matched
     }
-
 }
