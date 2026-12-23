@@ -143,14 +143,11 @@ object AdBlockEngine {
         // their intended precedence on every host.
         if (rules.any { it.exception && it.matches(host, path, url) }) return false
 
-        // YouTube and Google also serve essential playback, thumbnails, and account
-        // traffic. Never apply broad host-only rules to these protected domains.
-        // Only explicit first-party ad endpoints and path-scoped filter rules may
-        // match there; this keeps ordinary media requests out of the block path.
-        if (isProtectedHost(host)) {
-            if (isFirstPartyAdEndpoint) return true
-            return rules.any { !it.exception && it.pathPrefix != null && it.matches(host, path, url) }
-        }
+        // Never intercept first-party YouTube or Google requests. YouTube's
+        // player can use first-party endpoints while resolving playback and ad
+        // state; blocking them may leave the player waiting when an ad is detected.
+        // Keep filtering third-party ad/tracker hosts and cosmetic placements only.
+        if (isProtectedHost(host)) return false
 
         if (rules.any { !it.exception && it.matches(host, path, url) }) return true
         if (blockedHosts.any { host == it || host.endsWith(".$it") } || isInHaGeZiList(host)) {

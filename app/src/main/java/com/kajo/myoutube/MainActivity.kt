@@ -329,131 +329,21 @@ class MainActivity : Activity() {
      * Applies lightweight cosmetic filters to YouTube placements. Network rules are
      * handled separately by AdBlockEngine; stream-delivered ads cannot be guaranteed.
      */
+    /**
+     * Installs the WebView-compatible ad presentation filters inspired by Morphe's
+     * ad categories. This is an independent DOM adaptation: Morphe's native
+     * protobuf/Litho hooks and YouTube request hooks cannot run inside WebView.
+     */
     private fun applyAdBlockCosmetics(url: String) {
         val host = Uri.parse(url).host.orEmpty().lowercase()
         if (host != "youtube.com" && !host.endsWith(".youtube.com")) return
 
-        val script = """
-            (function() {
-              var styleId = 'myoutube-adblock-style';
-              var css = [
-                '.video-ads', '.ytp-ad-module', '.ytp-ad-overlay-container',
-                '.ytp-ad-overlay-slot', '.ytp-ad-player-overlay', '.ytp-ad-image-overlay',
-                '.ytp-ad-text-overlay', '.ytp-ad-preview-container',
-                '.ytp-ad-message-container', '.ytp-ad-action-interstitial',
-                '.ytp-ad-player-overlay-instream-info', '#player-ads', '#masthead-ad',
-                'ytd-display-ad-renderer', 'ytd-promoted-sparkles-web-renderer',
-                'ytd-promoted-video-renderer', 'ytd-ad-slot-renderer',
-                'ytd-in-feed-ad-layout-renderer', 'ytd-companion-slot-renderer',
-                'ytd-action-companion-ad-renderer', 'ytd-banner-promo-renderer',
-                'ytd-mealbar-promo-renderer', 'ytd-statement-banner-renderer',
-                'ytm-promoted-sparkles-web-renderer', 'ytm-companion-slot',
-                'ytm-companion-ad-renderer', 'ytm-ad', 'ytm-promoted-video-renderer',
-                'ytm-promoted-sparkles-text-search-renderer'
-              ].join(',') + '{display:none!important;visibility:hidden!important;max-height:0!important;min-height:0!important}';
-               // Hide the video surface while YouTube explicitly reports an active ad.
-               css += '.html5-video-player.ad-showing .html5-video-container,' +
-                 '.html5-video-player.ad-interrupting .html5-video-container{' +
-                 'opacity:0!important;visibility:hidden!important}';
+        val script = runCatching {
+            assets.open("morphe-inspired-ad-filter.js")
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText() }
+        }.getOrNull() ?: return
 
-              function installStyle() {
-                var root = document.head || document.documentElement;
-                if (!root) return;
-                var style = document.getElementById(styleId);
-                if (!style) {
-                  style = document.createElement('style');
-                  style.id = styleId;
-                  root.appendChild(style);
-                }
-                if (style.textContent !== css) style.textContent = css;
-              }
-
-              // Click only YouTube's explicit ad-skip control. Never skip arbitrary player buttons.
-              function trySkipAd() {
-                // Only act on controls that are explicitly part of YouTube's ad UI.
-                // This avoids clicking ordinary player, navigation, or page buttons.
-                var player = document.querySelector('.html5-video-player');
-                var adActive = !!(player && (
-                  player.classList.contains('ad-showing') ||
-                  player.classList.contains('ad-interrupting')
-                ));
-                var video = player && player.querySelector('video');
-                if (adActive && video) {
-                  if (!video.dataset.myoutubeAdMuteState) {
-                    video.dataset.myoutubeAdMuteState = video.muted ? 'muted' : 'unmuted';
-                    video.dataset.myoutubeAdVolume = String(video.volume);
-                  }
-                  // Mute unavoidable in-stream ads and attempt a guarded seek to their end.
-                  video.muted = true;
-                  video.volume = 0;
-                  try {
-                    if (Number.isFinite(video.duration) && video.duration > 0 &&
-                        video.currentTime < video.duration - 0.25) {
-                      video.currentTime = Math.max(0, video.duration - 0.1);
-                    }
-                  } catch (_) {}
-                } else if (video && video.dataset.myoutubeAdMuteState) {
-                  video.muted = video.dataset.myoutubeAdMuteState === 'muted';
-                  var previousVolume = Number(video.dataset.myoutubeAdVolume);
-                  if (Number.isFinite(previousVolume)) video.volume = previousVolume;
-                  delete video.dataset.myoutubeAdMuteState;
-                  delete video.dataset.myoutubeAdVolume;
-                }
-
-                var selectors = [
-                  '.ytp-ad-skip-button-slot button',
-                  '.ytp-ad-skip-button-slot [role="button"]',
-                  '.ytp-ad-skip-button-container button',
-                  'button.ytp-ad-skip-button',
-                  'button.ytp-skip-ad-button',
-                  'button.ytp-ad-skip-button-modern',
-                  '.ytp-ad-player-overlay button[aria-label*="skip" i]',
-                  '.ytp-ad-player-overlay [role="button"][aria-label*="skip" i]',
-                  'button[aria-label*="Skip ad" i]',
-                  'button[title*="Skip ad" i]'
-                ];
-                var buttons = document.querySelectorAll(selectors.join(','));
-                for (var i = 0; i < buttons.length; i++) {
-                  var button = buttons[i];
-                  var rect = button.getBoundingClientRect();
-                  var style = window.getComputedStyle(button);
-                  var label = ((button.getAttribute('aria-label') || '') + ' ' +
-                    (button.getAttribute('title') || '') + ' ' +
-                    (button.innerText || '')).toLowerCase();
-                  var inAdControl = !!button.closest(
-                    '.ytp-ad-skip-button-slot,.ytp-ad-skip-button-container,.ytp-ad-player-overlay'
-                  );
-                  var isSkipAd = inAdControl ||
-                    (adActive && (label.indexOf('skip ad') >= 0 || label.indexOf('skip ads') >= 0));
-                  if (isSkipAd && rect.width > 0 && rect.height > 0 &&
-                      style.display !== 'none' && style.visibility !== 'hidden' &&
-                      style.pointerEvents !== 'none' && !button.disabled) {
-                    button.click();
-                    return true;
-                  }
-                }
-                return false;
-              }
-
-              installStyle();
-              trySkipAd();
-              if (!window.__myoutubeAdSkipTimer) {
-                window.__myoutubeAdSkipTimer = window.setInterval(trySkipAd, 300);
-              }
-              if (!window.__myoutubeAdBlockObserver && document.documentElement) {
-                window.__myoutubeAdBlockObserver = new MutationObserver(function() {
-                  if (!document.getElementById(styleId)) installStyle();
-                  trySkipAd();
-                });
-                window.__myoutubeAdBlockObserver.observe(document.documentElement, {
-                  childList: true,
-                  subtree: true
-                });
-              }
-              window.addEventListener('yt-navigate-finish', installStyle, true);
-              window.addEventListener('yt-page-data-updated', installStyle, true);
-            })();
-        """.trimIndent()
         webView.evaluateJavascript(script, null)
     }
 

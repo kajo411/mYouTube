@@ -51,11 +51,11 @@ jobs:
           test "$(wc -l < app/src/main/assets/easylist.txt)" -gt 1000
           test "$(wc -l < app/src/main/assets/easyprivacy.txt)" -gt 1000
       - name: Calculate version and Android version code
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        if: ${{ github.event_name != 'workflow_dispatch' }}
         id: version
         shell: bash
         run: |
-          VERSION="2.01 rev 3"
+          VERSION="2.01 rev 4"
           TAG_VERSION="${VERSION// /-}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag_version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
@@ -144,8 +144,8 @@ jobs:
           generate_release_notes: false
           body: |
             ## Fixes
-            - Restore the previous built-in adblock implementation and remove the Brave adblock-rust migration.
-            - Keep the existing embedded extension framework and community video tools.
+            - Improve WebView ad filtering with a Morphe-inspired, DOM-safe adaptation.
+            - Keep the existing embedded extension framework and community video tools; preserve normal playback controls and avoid muting or seeking media.
 
             **Installation:** If an earlier mYouTube test build is installed, uninstall it before installing this APK. Test builds may use different signing certificates, so Android may reject an in-place update.
           files: ${{ steps.name_apk.outputs.apk_path }}
