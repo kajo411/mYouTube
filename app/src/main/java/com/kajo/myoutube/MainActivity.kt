@@ -398,7 +398,7 @@ class MainActivity : Activity() {
                     '.ytp-ad-skip-button-slot,.ytp-ad-skip-button-container,.ytp-ad-player-overlay'
                   );
                   var isSkipAd = inAdControl ||
-                    (adActive && /skip\\s+ads?/.test(label));
+                    (adActive && (label.indexOf('skip ad') >= 0 || label.indexOf('skip ads') >= 0));
                   if (isSkipAd && rect.width > 0 && rect.height > 0 &&
                       style.display !== 'none' && style.visibility !== 'hidden' &&
                       style.pointerEvents !== 'none' && !button.disabled) {
