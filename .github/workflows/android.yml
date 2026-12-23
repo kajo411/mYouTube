@@ -49,7 +49,7 @@ jobs:
         id: version
         shell: bash
         run: |
-          VERSION="2.00 rev 1"
+          VERSION="2.00 rev 2"
           TAG_VERSION="${VERSION// /-}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag_version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
@@ -138,8 +138,7 @@ jobs:
           generate_release_notes: false
           body: |
             ## Fixes
-            - Improve HDR video track detection and playback diagnostics.
-            - Open mYouTube directly from the HDR player.
+            - Remove the unused native video player and its Media3 dependencies to reduce APK size.
 
             **Installation:** If an earlier mYouTube test build is installed, uninstall it before installing this APK. Test builds may use different signing certificates, so Android may reject an in-place update.
           files: ${{ steps.name_apk.outputs.apk_path }}
