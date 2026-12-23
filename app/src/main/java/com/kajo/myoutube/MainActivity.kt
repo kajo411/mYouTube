@@ -96,19 +96,17 @@ class MainActivity : Activity() {
         configureWebView()
         registerMediaCommandReceiver()
 
-        // Finish native filter initialization before the first page request is issued.
-        // The heavy list parsing stays off the UI thread.
+        // Never hold the first Activity frame or first navigation on native filter startup.
+        // If the JNI engine fails, the app must remain launchable and usable.
+        if (savedInstanceState != null) {
+            val restored = webView.restoreState(savedInstanceState)
+            if (restored == null) restoreLastPage()
+        } else {
+            restoreLastPage()
+        }
         Thread({
-            BraveAdBlock.initialize(assets)
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                if (savedInstanceState != null) {
-                    val restored = webView.restoreState(savedInstanceState)
-                    if (restored == null) restoreLastPage()
-                } else {
-                    restoreLastPage()
-                }
-            }
+            runCatching { BraveAdBlock.initialize(assets) }
+                .onFailure { android.util.Log.e("mYouTube", "Brave native adblock initialization failed", it) }
         }, "mYouTube-BraveAdBlockInit").apply {
             isDaemon = true
             start()
@@ -254,7 +252,6 @@ class MainActivity : Activity() {
             }
 
             override fun onPageFinished(view: WebView, url: String) {
-                BraveAdBlock.applyCosmetics(view, url)
                 installPlaybackLifecycleHooks(url)
                 installBackgroundPlaybackCompatibility(url)
                 updatePipParamsFromVideo()
