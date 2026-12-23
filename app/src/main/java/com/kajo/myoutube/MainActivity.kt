@@ -92,21 +92,26 @@ class MainActivity : Activity() {
         window.decorView.systemUiVisibility =
             window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
         setStatusBarDarkIcons(false)
-        // Initialize Brave's native adblock-rust engine away from the UI thread.
-        Thread({
-            BraveAdBlock.initialize(assets)
-        }, "mYouTube-BraveAdBlockInit").apply {
-            isDaemon = true
-            start()
-        }
         buildUi()
         configureWebView()
         registerMediaCommandReceiver()
-        if (savedInstanceState != null) {
-            val restored = webView.restoreState(savedInstanceState)
-            if (restored == null) restoreLastPage()
-        } else {
-            restoreLastPage()
+
+        // Finish native filter initialization before the first page request is issued.
+        // The heavy list parsing stays off the UI thread.
+        Thread({
+            BraveAdBlock.initialize(assets)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (savedInstanceState != null) {
+                    val restored = webView.restoreState(savedInstanceState)
+                    if (restored == null) restoreLastPage()
+                } else {
+                    restoreLastPage()
+                }
+            }
+        }, "mYouTube-BraveAdBlockInit").apply {
+            isDaemon = true
+            start()
         }
     }
 
@@ -223,7 +228,7 @@ class MainActivity : Activity() {
                 return if (BraveAdBlock.shouldBlock(
                     request.url.toString(),
                     pageUrl,
-                    request.requestHeaders["Accept"]
+                    if (request.isForMainFrame) "document" else request.requestHeaders["Accept"]
                 )) {
                     android.webkit.WebResourceResponse(
                         "text/plain", "utf-8", 204, "No Content", emptyMap(),
