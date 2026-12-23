@@ -3,3 +3,7 @@
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# Rhino includes optional JavaBeans introspection support for JVM environments.
+# Android does not provide java.beans; this optional path is not used by the app.
+-dontwarn java.beans.**
