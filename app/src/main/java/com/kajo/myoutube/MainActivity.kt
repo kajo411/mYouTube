@@ -41,6 +41,7 @@ import androidx.core.content.ContextCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import androidx.webkit.WebViewCompat
+import androidx.webkit.Profile
 import com.kajo.myoutube.browser.DomainGuard
 import com.kajo.myoutube.extensions.EmbeddedExtensionManager
 
@@ -298,6 +299,34 @@ class MainActivity : Activity() {
         WebView.setWebContentsDebuggingEnabled(false)
         webView.setInitialScale(0)
         webView.settings.userAgentString = webView.settings.userAgentString
+        warmUpYouTubeConnections()
+    }
+
+    /**
+     * Opens a small number of YouTube origins before playback needs them.
+     * This only warms DNS/TLS connections; YouTube still controls media buffering
+     * and adaptive quality. Older WebView providers safely fall back without it.
+     */
+    @OptIn(Profile.ExperimentalPreconnect::class)
+    private fun warmUpYouTubeConnections() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) ||
+            !WebViewFeature.isFeatureSupported(WebViewFeature.PRECONNECT)
+        ) return
+
+        runCatching {
+            val profile = WebViewCompat.getProfile(webView)
+            listOf(
+                "https://m.youtube.com",
+                "https://youtubei.googleapis.com"
+            ).forEach { origin ->
+                runCatching { profile.preconnect(origin) }
+                    .onFailure {
+                        android.util.Log.w("mYouTube", "YouTube preconnect skipped for $origin", it)
+                    }
+            }
+        }.onFailure {
+            android.util.Log.w("mYouTube", "YouTube connection warm-up unavailable", it)
+        }
     }
 
     /**
