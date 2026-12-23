@@ -160,7 +160,7 @@ This file is the durable project change record. Keep existing entries; append ne
 - **Base:** 54acbf4f6ffb2615d6289ce3c5caa647212753b9
 - **Change:** Reintroduce Brave adblock-rust as the built-in `BraveAdBlockExtension`, managed by the existing embedded extension registry.
 - **Isolation:** Load the native engine in a dedicated Android service process (`:adblock`). WebView and the main app remain in the primary process if the native engine fails.
-- **Filtering:** Use the bundled EasyList and EasyPrivacy rules with the existing HaGeZi domain list, evaluated by Brave's native engine.
+- **Filtering:** Fetch Brave's default adblock and privacy filter catalog during CI, then load it and the wrapper's bundled resources through Brave's native engine.
 - **Preserved:** Android WebView, SponsorBlock/DeArrow, background playback, and PiP.
 - **Version:** 2.01 rev 4 (bug-fix revision).
 - **Testing:** Pending CI and user device testing. No test-pass claim.
