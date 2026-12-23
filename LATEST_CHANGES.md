@@ -129,14 +129,13 @@ This file is the durable project change record. Keep existing entries; append ne
 - **CI / APK:** Pending.
 
 
-## 2026-12-23 — Native embedded ad-filter engine migration
+## 2026-12-23 — Revert Brave adblock-rust migration
 
-### Planned build — mYouTube 2.01 rev 2
-- **Base:** e253b9fddca6d42a0840e467820fc05c970e88ef
-- **Reason:** The custom ABP subset parser and host lists did not reliably handle modern filter syntax or YouTube page cosmetics.
-- **Change:** Replace the custom ABP subset parser with `io.github.mlm-games:adblock:0.1.3`, a Kotlin/JNI wrapper around Brave adblock-rust. Enable AdGuard Base, EasyList, and EasyPrivacy network rules plus CSS cosmetic filtering. Optional scriptlet/redirect resources are not bundled in this revision.
-- **Integration:** Keep the existing embedded extension registry, SponsorBlock/DeArrow integration, WebView playback code, and ad-player fallback behavior.
-- **Filter updates:** Download subscriptions automatically on first launch, cache them locally, and refresh on a seven-day schedule. If a list update fails, retain its cached copy.
-- **Build compatibility:** CI and app bytecode target JDK 21 to support the native wrapper's Java 21 class files.
-- **Device test:** Pending user testing. No emulator test performed for this revision.
-- **CI / APK:** Pending.
+### Planned build — mYouTube 2.01 rev 3
+- **Base:** edd86e13dd02d55b6c4777af651e2a8b23806ae0
+- **Reason:** The Brave adblock-rust extension migration caused severe application bugs during user testing.
+- **Revert:** Restore the previous built-in AdBlockEngine and its EasyList, EasyPrivacy, and HaGeZi rule pipeline from the pre-migration revision.
+- **Preserved:** Keep the embedded extension framework, SponsorBlock/DeArrow community video tools, and the prior in-player ad-handling changes.
+- **Removed:** Remove the Brave adblock-rust integration and its migration-specific dependency/resources from the active app tree.
+- **Version:** 2.01 rev 3 (bug-fix rollback).
+- **Testing:** Pending CI and user retest. No test-pass claim.

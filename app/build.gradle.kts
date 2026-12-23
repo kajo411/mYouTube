@@ -23,7 +23,7 @@ val releaseKeyPassword = System.getenv("SIGNING_KEY_PASSWORD")
 
 android {
     namespace = "app.myoutube"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.myoutube"
@@ -73,14 +73,14 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 }
 
 kotlin {
     compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -90,5 +90,4 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.media:media:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
-    implementation("io.github.mlm-games:adblock:0.1.3")
 }
