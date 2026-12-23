@@ -477,6 +477,122 @@ class MainActivity : Activity() {
             (function() {
               if (window.__myoutubePlaybackHooks) return;
               window.__myoutubePlaybackHooks = true;
+
+              var rates = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+              var selectedRate = Number(sessionStorage.getItem('myoutube-playback-rate') || 1);
+              if (!rates.includes(selectedRate)) selectedRate = 1;
+
+              function currentVideo() {
+                return document.querySelector('video');
+              }
+
+              function applyPlaybackRate(video) {
+                if (!video) return;
+                try {
+                  if (Math.abs(video.playbackRate - selectedRate) > 0.001) {
+                    video.playbackRate = selectedRate;
+                  }
+                } catch (_) {}
+              }
+
+              function ensureSpeedControl() {
+                var video = currentVideo();
+                if (!video) return;
+                var player = video.closest('.html5-video-player') ||
+                  video.closest('#player') || video.parentElement;
+                if (!player) return;
+
+                var existing = player.querySelector('[data-myoutube-speed-root]');
+                if (existing) {
+                  applyPlaybackRate(video);
+                  return;
+                }
+
+                if (window.getComputedStyle(player).position === 'static') {
+                  player.style.position = 'relative';
+                }
+
+                var root = document.createElement('div');
+                root.dataset.myoutubeSpeedRoot = '1';
+                root.style.cssText = 'position:absolute;right:12px;bottom:64px;z-index:10000;font-family:Roboto,Arial,sans-serif;';
+
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = selectedRate + '×';
+                button.setAttribute('aria-label', 'Playback speed');
+                button.style.cssText = 'border:1px solid rgba(255,255,255,.22);border-radius:18px;padding:7px 11px;background:rgba(18,18,18,.82);color:#fff;font-size:13px;font-weight:600;min-width:46px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);';
+
+                var menu = document.createElement('div');
+                menu.style.cssText = 'display:none;position:absolute;right:0;bottom:42px;min-width:104px;padding:5px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(18,18,18,.94);box-shadow:0 4px 18px rgba(0,0,0,.35);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);';
+
+                rates.forEach(function(rate) {
+                  var option = document.createElement('button');
+                  option.type = 'button';
+                  option.textContent = (rate === 1 ? 'Normal' : rate + '×');
+                  option.style.cssText = 'display:block;width:100%;border:0;border-radius:8px;padding:8px 10px;text-align:left;background:' +
+                    (rate === selectedRate ? 'rgba(255,255,255,.16)' : 'transparent') +
+                    ';color:#fff;font-size:13px;';
+                  option.addEventListener('click', function(event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    selectedRate = rate;
+                    try { sessionStorage.setItem('myoutube-playback-rate', String(rate)); } catch (_) {}
+                    document.querySelectorAll('video').forEach(applyPlaybackRate);
+                    button.textContent = rate + '×';
+                    Array.prototype.forEach.call(menu.children, function(child, index) {
+                      child.style.background = rates[index] === rate ? 'rgba(255,255,255,.16)' : 'transparent';
+                    });
+                    menu.style.display = 'none';
+                  });
+                  menu.appendChild(option);
+                });
+
+                button.addEventListener('click', function(event) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+                });
+                root.addEventListener('click', function(event) { event.stopPropagation(); });
+                document.addEventListener('click', function() { menu.style.display = 'none'; }, true);
+                root.appendChild(button);
+                root.appendChild(menu);
+                player.appendChild(root);
+                applyPlaybackRate(video);
+              }
+
+              document.addEventListener('play', function(event) {
+                if (event.target && event.target.tagName === 'VIDEO') {
+                  applyPlaybackRate(event.target);
+                }
+              }, true);
+              document.addEventListener('loadedmetadata', function(event) {
+                if (event.target && event.target.tagName === 'VIDEO') {
+                  applyPlaybackRate(event.target);
+                  ensureSpeedControl();
+                }
+              }, true);
+              document.addEventListener('ratechange', function(event) {
+                if (event.target && event.target.tagName === 'VIDEO') {
+                  var actual = Number(event.target.playbackRate);
+                  if (rates.includes(actual)) selectedRate = actual;
+                }
+              }, true);
+
+              function scanPlayer() {
+                ensureSpeedControl();
+                var video = currentVideo();
+                if (video) applyPlaybackRate(video);
+              }
+              scanPlayer();
+              window.setInterval(scanPlayer, 1200);
+              if (document.documentElement) {
+                var observer = new MutationObserver(function() {
+                  window.clearTimeout(window.__myoutubeSpeedScanTimer);
+                  window.__myoutubeSpeedScanTimer = window.setTimeout(scanPlayer, 180);
+                });
+                observer.observe(document.documentElement, { childList: true, subtree: true });
+              }
+
               document.addEventListener('play', function(e) {
                 if (e.target && e.target.tagName === 'VIDEO' && window.MyoutubePlayback) {
                   window.MyoutubePlayback.onPlay();
