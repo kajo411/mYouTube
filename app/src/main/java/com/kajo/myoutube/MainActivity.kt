@@ -194,7 +194,6 @@ class MainActivity : Activity() {
         installBackgroundPlaybackDocumentStartScript()
         webView.settings.mediaPlaybackRequiresUserGesture = !settingsPrefs.getBoolean("background_playback", true)
         webView.addJavascriptInterface(PlaybackBridge(), "MyoutubePlayback")
-        EmbeddedExtensionManager.setupWebView(webView)
         // Use Android's default sans-serif as the WebView generic font fallback.
         webView.settings.setStandardFontFamily("sans-serif")
         webView.settings.setSansSerifFontFamily("sans-serif")
@@ -242,6 +241,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String) {
                 applySystemFontToWebPage(url)
                 applyDarkReaderToPage(url)
+                EmbeddedExtensionManager.onPageStarted(view, url)
                 applyAdBlockCosmetics(url)
                 EmbeddedExtensionManager.onPageFinished(this@MainActivity, view, url)
                 installPlaybackLifecycleHooks(url)
